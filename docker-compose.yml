@@ -1,0 +1,136 @@
+# SAH-IA OCR — pile complète : PostgreSQL, pgAdmin, API, worker, interface (Nginx), sauvegardes.
+#   cp .env.example .env   (puis renseigner les secrets : voir docs/DOCKER.md)
+#   docker compose up -d --build
+# Application : http://localhost:8080   ·   pgAdmin : http://localhost:5050
+
+name: sahia-ocr
+
+x-backend-env: &backend-env
+  APP_ENV: ${APP_ENV:-production}
+  FRONTEND_URL: ${APP_URL:-http://localhost:8080}
+  DATABASE_URL: postgresql+psycopg://sahia_app:${DB_APP_PASSWORD:?}@db:5432/sahia_ocr
+  JWT_SECRET: ${JWT_SECRET:?}
+  STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:?}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-SAH-IA OCR <no-reply@sahaza-group.com>}
+  REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-true}
+  TZ: ${TZ:-Europe/Paris}
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sahia_ocr
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    # accès depuis le poste (DBeaver, psql…) : uniquement en local, port 5433 pour ne pas gêner un PostgreSQL installé
+    ports:
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sahia_ocr"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  pgadmin:
+    image: dpage/pgadmin4:9
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?}
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: "True"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
+    volumes:
+      - pgadmin:/var/lib/pgadmin
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    ports:
+      - "127.0.0.1:${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    image: sahia-ocr-backend
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      RUN_MIGRATIONS: "1"
+      MIGRATION_DATABASE_URL: postgresql+psycopg://sahia_owner:${DB_OWNER_PASSWORD:?}@db:5432/sahia_ocr
+      ADMIN_CREDENTIALS_FILE: /run/secrets/admin_credentials
+    secrets:
+      - admin_credentials
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: sahia-ocr-backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *backend-env
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+    volumes:
+      - storage:/data/storage
+    healthcheck:
+      disable: true
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    image: sahia-ocr-frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backup:
+    build: ./docker/backup
+    image: sahia-ocr-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: sahia_ocr
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      RESTORE_TEST_WEEKDAY: ${RESTORE_TEST_WEEKDAY:-7}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - storage:/data/storage:ro
+      - ${BACKUP_PATH:-./backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+secrets:
+  admin_credentials:
+    file: ${ADMIN_CREDENTIALS_FILE:-./dev-admin.txt}
+
+volumes:
+  pgdata:
+  storage:
+  pgadmin:

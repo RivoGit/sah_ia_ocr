@@ -4,11 +4,16 @@
 - PDF scanné / image : rendu PNG des pages (PyMuPDF, sans poppler) → mode vision.
 """
 import base64
+import io
 from dataclasses import dataclass
 from pathlib import Path
 
 import fitz  # PyMuPDF
 import pdfplumber
+
+from app.services.storage import Blob
+
+Source = Path | Blob  # fichier sur disque, ou contenu déchiffré en mémoire (stockage chiffré)
 
 MIN_TEXT_CHARS = 80  # en dessous, la page est considérée comme scannée
 
@@ -26,23 +31,33 @@ class Analysis:
     native_pages: int
 
 
-def _is_pdf(path: Path) -> bool:
+def _is_pdf(path: Source) -> bool:
     return path.suffix.lower() == ".pdf"
 
 
-def analyze(path: Path) -> Analysis:
+def _fitz(src: Source) -> fitz.Document:
+    if isinstance(src, Blob):
+        return fitz.open(stream=src.data, filetype=src.suffix.lstrip(".") or "pdf")
+    return fitz.open(src)
+
+
+def _plumber(src: Source):
+    return pdfplumber.open(io.BytesIO(src.data) if isinstance(src, Blob) else src)
+
+
+def analyze(path: Source) -> Analysis:
     if not _is_pdf(path):
         return Analysis(page_count=1, native_pages=0)
-    with fitz.open(path) as doc:
+    with _fitz(path) as doc:
         native = sum(1 for page in doc if len(page.get_text("text").strip()) >= MIN_TEXT_CHARS)
         return Analysis(page_count=doc.page_count, native_pages=native)
 
 
-def read_pages(path: Path) -> list[PageContent]:
+def read_pages(path: Source) -> list[PageContent]:
     if not _is_pdf(path):
         return [PageContent(index=0, text="", is_native=False)]
     pages: list[PageContent] = []
-    with pdfplumber.open(path) as pdf:
+    with _plumber(path) as pdf:
         for i, page in enumerate(pdf.pages):
             try:
                 # x_density fin : les montants restent alignés sous leur en-tête de colonne (Débit / Crédit…)
@@ -56,14 +71,14 @@ def read_pages(path: Path) -> list[PageContent]:
     return pages
 
 
-def render_page_png(path: Path, index: int, zoom: float = 2.0) -> bytes:
+def render_page_png(path: Source, index: int, zoom: float = 2.0) -> bytes:
     """Image PNG d'une page (PDF ou image) pour la vision et la visionneuse."""
     if _is_pdf(path):
-        with fitz.open(path) as doc:
+        with _fitz(path) as doc:
             page = doc.load_page(index)
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
             return pix.tobytes("png")
-    with fitz.open(path) as doc:  # PyMuPDF ouvre aussi JPG/PNG/TIFF/WEBP
+    with _fitz(path) as doc:  # PyMuPDF ouvre aussi JPG/PNG/TIFF/WEBP
         page = doc.load_page(0)
         rect = page.rect
         # limiter la taille des grosses photos
@@ -72,18 +87,18 @@ def render_page_png(path: Path, index: int, zoom: float = 2.0) -> bytes:
         return pix.tobytes("png")
 
 
-def page_png_data_url(path: Path, index: int) -> str:
+def page_png_data_url(path: Source, index: int) -> str:
     png = render_page_png(path, index, zoom=2.0)
     return "data:image/png;base64," + base64.b64encode(png).decode()
 
 
-def locate(path: Path, query: str, max_hits: int = 12) -> list[dict]:
+def locate(path: Source, query: str, max_hits: int = 12) -> list[dict]:
     """Retrouve une valeur dans la couche texte (coordonnées normalisées 0..1) pour la surligner."""
     query = (query or "").strip()
     if not query or len(query) < 2 or not _is_pdf(path):
         return []
     hits: list[dict] = []
-    with fitz.open(path) as doc:
+    with _fitz(path) as doc:
         for page in doc:
             w, h = page.rect.width, page.rect.height
             for r in page.search_for(query, quads=False):

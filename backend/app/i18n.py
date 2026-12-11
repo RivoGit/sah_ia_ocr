@@ -108,6 +108,12 @@ EN: dict[str, str] = {
     "Lien invalide ou expiré : demandez un nouvel e-mail": "Invalid or expired link: request a new email",
     "Confirmez votre adresse e-mail pour lancer des traitements (lien envoyé par e-mail)":
         "Confirm your email address to start processing (link sent by email)",
+    "Tapez SUPPRIMER pour confirmer": "Type DELETE to confirm",
+    "Dernier super-administrateur : nommez-en un autre avant de supprimer ce compte":
+        "Last super-administrator: appoint another one before deleting this account",
+    "Résiliez d'abord votre abonnement payant": "Cancel your paid subscription first",
+    "Export des données personnelles": "Personal data export",
+    "Suppression du compte": "Account deleted",
     # journal d'audit
     "Création de compte": "Account created",
     "Connexion": "Sign-in",

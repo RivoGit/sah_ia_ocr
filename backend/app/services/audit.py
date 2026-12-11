@@ -26,6 +26,8 @@ ACTIONS = {
     "auth.password_changed": "Mot de passe modifié",
     "auth.password_reset_requested": "Demande de réinitialisation du mot de passe",
     "auth.password_reset": "Mot de passe réinitialisé",
+    "account.export": "Export des données personnelles",
+    "account.delete": "Suppression du compte",
     "document.delete": "Suppression d'un document",
     "template.delete": "Suppression d'un modèle",
     "data.export": "Export de données",

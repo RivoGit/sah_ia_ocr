@@ -85,7 +85,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
           {children}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-light text-muted">
-          <span>© {new Date().getFullYear()} Sahaza Group</span>
+          <span>© {new Date().getFullYear()} Sahaza Group · <Link to="/confidentialite" className="hover:text-brand">{t("Confidentialité")}</Link></span>
           <a href="https://www.sahaza-group.com/" target="_blank" rel="noreferrer" className="hover:text-brand">sahaza-group.com</a>
         </div>
       </div>
@@ -224,7 +224,12 @@ export function Register() {
         </div>
         <Field id="email" label={t("E-mail professionnel")} icon={Mail} type="email" autoComplete="email" placeholder={t("vous@entreprise.com")} required value={form.email} onChange={set("email")} />
         <Field id="password" label={t("Mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={form.password} onChange={set("password")} hint={t("8 caractères minimum.")} />
-        <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+        <p className="text-xs font-light text-muted">
+          {rich(t("En créant un compte, vous acceptez notre <a>politique de confidentialité</a>."), {
+            a: (c) => <Link to="/confidentialite" target="_blank" className="link">{c}</Link>,
+          })}
+        </p>
+        <button className="btn-primary h-11 w-full !mt-4" disabled={busy}>
           {busy && <Spinner />} {t("Créer mon compte")}
         </button>
       </form>

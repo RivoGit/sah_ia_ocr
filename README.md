@@ -2,9 +2,20 @@
 
 OCR intelligente multi-documents : l'utilisateur choisit les données à extraire, l'IA (OpenAI) extrait, contrôle et livre les données en tableau, Excel, CSV ou JSON. Facturation à l'usage par crédits, abonnements et packs.
 
-**Stack** : React 18 + Vite + TypeScript + Tailwind · FastAPI · PostgreSQL 18 · OpenAI · Stripe — sans Docker ni Redis.
+**Stack** : React 18 + Vite + TypeScript + Tailwind · FastAPI · PostgreSQL 18 · OpenAI · Stripe — sans Redis. Développement local sans Docker, déploiement avec Docker Compose.
 
 Proposition produit complète : [docs/PROPOSITION.md](docs/PROPOSITION.md)
+
+## Docker (déploiement)
+
+```powershell
+Copy-Item .env.example .env   # remplacer chaque « change-me »
+docker compose up -d --build
+```
+
+Application http://localhost:8080 · pgAdmin http://localhost:5050. Base, rôles PostgreSQL dédiés, migrations, compte
+super-administrateur (depuis `dev-admin.txt`) et sauvegardes chiffrées testées sont mis en place automatiquement :
+voir [docs/DOCKER.md](docs/DOCKER.md). Conformité RGPD : [docs/RGPD.md](docs/RGPD.md).
 
 ## Structure
 
@@ -15,7 +26,8 @@ backend/   API FastAPI + worker de traitements (file d'attente PostgreSQL)
   app/services/       crédits (registre), facturation (Stripe / simulé), exports, stockage
   alembic/            migrations (dont la Row-Level Security)
 frontend/  application React (thème Sahaza Group)
-storage/   fichiers importés (créé automatiquement, hors Git)
+storage/   fichiers importés, chiffrés (AES-256-GCM) si STORAGE_ENCRYPTION_KEY (hors Git)
+docker/    PostgreSQL (rôles), pgAdmin, service de sauvegarde
 samples/   documents d'exemple
 ```
 

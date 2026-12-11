@@ -243,5 +243,40 @@ def test_production_requires_strong_jwt_secret():
     for weak in ("change-me", "secret", "x" * 20):
         with pytest.raises(ValidationError):
             Settings(app_env="production", jwt_secret=weak, _env_file=None)
-    assert Settings(app_env="production", jwt_secret="k" * 48, _env_file=None).jwt_secret
+    assert Settings(app_env="production", jwt_secret="k" * 48, storage_encryption_key="x" * 43, _env_file=None).jwt_secret
     assert Settings(app_env="development", jwt_secret="change-me", _env_file=None)  # dev : toléré
+
+
+def test_storage_encryption_roundtrip(tmp_path, monkeypatch):
+    import pytest
+    from cryptography.exceptions import InvalidTag
+
+    from app.services import storage
+    from app.services.ocr import document_reader as reader
+
+    monkeypatch.setattr(storage.settings, "storage_dir", tmp_path)
+    monkeypatch.setattr(storage.settings, "storage_encryption_key", storage.generate_key())
+    import fitz
+    pdf = fitz.open()
+    pdf.new_page().insert_text((72, 72), "Grand livre test " * 10)
+    content = pdf.tobytes()
+
+    rel = storage.save_file(uuid_mod().uuid4(), content, "application/pdf")
+    raw = storage.full_path(rel).read_bytes()
+    assert storage.is_encrypted(raw) and b"Grand livre" not in raw  # illisible sur disque
+    assert storage.read_bytes(rel) == content
+    blob = storage.load(rel)
+    assert reader.analyze(blob).page_count == 1 and "livre" in reader.read_pages(blob)[0].text
+    assert reader.render_page_png(blob, 0).startswith(b"\x89PNG")
+
+    with pytest.raises(InvalidTag):  # fichier déplacé ou échangé : refusé
+        storage.decrypt(raw, "autre/chemin.pdf")
+    monkeypatch.setattr(storage.settings, "storage_encryption_key", storage.generate_key())
+    with pytest.raises(InvalidTag):  # mauvaise clé
+        storage.read_bytes(rel)
+    assert storage.decrypt(b"%PDF-1.7 en clair", "x.pdf") == b"%PDF-1.7 en clair"  # anciens fichiers lisibles
+
+
+def uuid_mod():
+    import uuid
+    return uuid

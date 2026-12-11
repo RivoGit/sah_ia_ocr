@@ -11,6 +11,8 @@
     "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.1",
+    "@fontsource/barlow": "5.3.1",
     "@tanstack/react-query": "5.62.0",
     "@tanstack/react-table": "8.20.5",
     "clsx": "2.1.1",

@@ -1,6 +1,6 @@
 """Classification et extraction structurée d'un document selon un modèle (template)."""
 from dataclasses import dataclass
-from pathlib import Path
+from app.services.ocr.document_reader import Source as Path  # chemin ou contenu en mémoire
 
 from app.services.ocr import document_reader as reader
 from app.services.ocr.llm import LlmTruncated, UsageTracker, call_json

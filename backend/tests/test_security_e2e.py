@@ -212,3 +212,94 @@ def test_admin_audit_reset_link_and_headers(client):
     h = client.get("/api/health").headers
     assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY"
     assert "default-src 'none'" in h["content-security-policy"]
+
+
+# ---------------------------------------------------------------- RGPD
+
+def _pdf(text: str) -> bytes:
+    import fitz
+
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), text)
+    return doc.tobytes()
+
+
+def _verified_account(client) -> tuple[str, dict]:
+    address = _email()
+    h, _ = _register(client, address)
+    client.post("/api/auth/verify-email", json={"token": _token_from_last_mail(address, "/verify-email")})
+    return address, h
+
+
+def _documents_of(address: str):
+    from sqlalchemy import select
+
+    from app.core.database import system_session
+    from app.models import Document, User, WorkspaceMember
+
+    db = system_session()
+    try:
+        ws = select(WorkspaceMember.workspace_id).join(User, User.id == WorkspaceMember.user_id).where(User.email == address)
+        return db.scalars(select(Document).where(Document.workspace_id.in_(ws))).all()
+    finally:
+        db.close()
+
+
+def test_gdpr_export_purge_and_delete(client, monkeypatch):
+    import io
+    import zipfile
+
+    from sqlalchemy import update
+
+    from app.core.config import settings
+    from app.core.database import system_session
+    from app.models import Document, now_utc
+    from app.services import gdpr, storage
+
+    monkeypatch.setattr(settings, "storage_encryption_key", storage.generate_key())
+    address, h = _verified_account(client)
+    original = _pdf("Releve confidentiel RGPD")
+    r = client.post("/api/documents", headers=h, files=[("files", ("releve.pdf", original, "application/pdf"))])
+    assert r.status_code == 200 and not r.json()["rejected"], r.text
+    (doc,) = _documents_of(address)
+    assert storage.is_encrypted(storage.full_path(doc.storage_path).read_bytes())  # chiffré sur disque
+
+    # export : archive complète, fichier d'origine déchiffré
+    assert client.get("/api/account/retention", headers=h).json()["history_days"] == 30
+    r = client.get("/api/account/export", headers=h)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    names = zf.namelist()
+    assert {"compte.json", "documents.json", "credits.json", "securite.json"} <= set(names)
+    assert address in zf.read("compte.json").decode()
+    exported = [n for n in names if n.startswith("fichiers/") and n.endswith("releve.pdf")]
+    assert exported and zf.read(exported[0]) == original
+    assert "account.export" in _actions(address)
+
+    # purge : plan Gratuit = 30 jours d'historique
+    db = system_session()
+    db.execute(update(Document).where(Document.id == doc.id)
+               .values(created_at=now_utc() - timedelta(days=31), status="done"))
+    db.commit()
+    stats = gdpr.purge(db)
+    db.close()
+    assert stats["documents"] >= 1 and not _documents_of(address)
+    assert not storage.full_path(doc.storage_path).exists()
+
+    # suppression du compte
+    client.post("/api/documents", headers=h, files=[("files", ("autre.pdf", _pdf("Autre"), "application/pdf"))])
+    (doc2,) = _documents_of(address)
+    client.cookies.clear()
+    client.post("/api/auth/login", json={"email": address, "password": "erreur-de-frappe"})  # tentative journalisée
+    bad = client.post("/api/account/delete", headers=h, json={"password": PASSWORD, "confirm": "non"})
+    assert bad.status_code == 400
+    bad = client.post("/api/account/delete", headers=h, json={"password": "mauvais-mdp", "confirm": "SUPPRIMER"})
+    assert bad.status_code == 400
+    r = client.post("/api/account/delete", headers=h, json={"password": PASSWORD, "confirm": "supprimer"})
+    assert r.status_code == 200 and r.json()["documents_deleted"] == 1, r.text
+    assert not storage.full_path(doc2.storage_path).exists()
+    assert _actions(address) == []  # plus aucune trace de l'adresse en clair dans le journal
+    assert client.get("/api/auth/me", headers=h).status_code == 401
+    client.cookies.clear()
+    assert client.post("/api/auth/login", json={"email": address, "password": PASSWORD}).status_code == 401
+    assert "account.delete" in _actions(gdpr.pseudonym(address))

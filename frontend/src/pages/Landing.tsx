@@ -147,7 +147,10 @@ export default function Landing() {
       <footer className="border-t border-line bg-surface">
         <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-4 px-4 py-8 text-sm text-muted md:flex-row md:items-center md:px-8">
           <Logo />
-          <span>© {new Date().getFullYear()} Sahaza Group — SAH-IA OCR</span>
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link to="/confidentialite" className="hover:text-brand">{t("Confidentialité")}</Link>
+            <span>© {new Date().getFullYear()} Sahaza Group — SAH-IA OCR</span>
+          </span>
         </div>
       </footer>
     </div>

@@ -20,7 +20,7 @@ export default {
         warn: v("warn"),
       },
       fontFamily: {
-        title: ['"Fraunces"', "Georgia", "serif"],
+        title: ['"Fraunces Variable"', '"Fraunces"', "Georgia", "serif"],
         sans: ['"Barlow"', "system-ui", "-apple-system", '"Segoe UI"', "Roboto", "sans-serif"],
       },
       borderRadius: { sm: "9px", DEFAULT: "14px", lg: "22px" },

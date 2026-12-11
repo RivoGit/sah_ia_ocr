@@ -43,7 +43,7 @@ def process_document(db: Session, document_id: uuid.UUID, workspace_id: uuid.UUI
 
     tracker = UsageTracker()
     try:
-        path = storage.full_path(doc.storage_path)
+        path = storage.load(doc.storage_path)  # déchiffré en mémoire
         pages = reader.read_pages(path)
 
         templates = db.scalars(

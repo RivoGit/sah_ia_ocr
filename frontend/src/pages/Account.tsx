@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Laptop, LogOut, MailWarning, Smartphone } from "lucide-react";
-import { api } from "@/lib/api";
+import { Link, useNavigate } from "react-router-dom";
+import { BadgeCheck, Download, Laptop, LogOut, MailWarning, Smartphone, Trash2 } from "lucide-react";
+import { api, download } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { plural, t } from "@/lib/i18n";
-import { Alert, PageHeader, Spinner } from "@/components/ui";
+import { Alert, Modal, PageHeader, Spinner } from "@/components/ui";
 
 interface SessionRow {
   id: string;
@@ -24,6 +25,95 @@ function device(ua: string): { label: string; mobile: boolean } {
     : /Mac OS X/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
   const label = [browser, os].filter(Boolean).join(" · ") || t("Appareil inconnu");
   return { label, mobile: /Mobile|Android|iPhone/.test(ua) };
+}
+
+/** Section RGPD : conservation, export et suppression des données. */
+function MyData() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const { data: retention } = useQuery({
+    queryKey: ["retention"],
+    queryFn: () => api<{ plan: string; history_days: number | null }>("/account/retention"),
+  });
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const word = t("SUPPRIMER");
+  const remove = useMutation({
+    mutationFn: () => api("/account/delete", { method: "POST", json: { password, confirm } }),
+    onSuccess: async () => {
+      await logout();
+      navigate("/", { replace: true });
+    },
+  });
+
+  async function exportData() {
+    setExporting(true);
+    setExportError("");
+    try {
+      await download("/account/export");
+    } catch (e) {
+      setExportError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div className="card p-6">
+        <h3 className="mb-1 text-xl">{t("Mes données")}</h3>
+        <p className="mb-4 text-sm font-light text-muted">
+          {retention?.history_days
+            ? t("Vos documents et leurs données sont conservés {n} jours avec votre plan, puis supprimés automatiquement.", { n: retention.history_days })
+            : t("Vos documents et leurs données sont conservés tant que votre compte existe ; vous pouvez les supprimer à tout moment.")}
+        </p>
+        <button className="btn-secondary" disabled={exporting} onClick={exportData}>
+          {exporting ? <Spinner /> : <Download className="h-4 w-4" />} {t("Télécharger mes données")}
+        </button>
+        <p className="mt-2 text-xs text-muted">{t("Archive ZIP : profil, documents et fichiers d'origine, données extraites, crédits, paiements, historique de sécurité.")}</p>
+        <p className="mt-3 text-xs"><Link to="/confidentialite" className="link">{t("Politique de confidentialité")}</Link></p>
+        {exportError && <div className="mt-3"><Alert tone="error">{exportError}</Alert></div>}
+      </div>
+      <div className="card border-flare/30 p-6">
+        <h3 className="mb-1 text-xl">{t("Supprimer mon compte")}</h3>
+        <p className="mb-4 text-sm font-light text-muted">
+          {t("Supprime définitivement votre compte, vos documents, vos fichiers et vos crédits restants. Cette action est irréversible : téléchargez vos données avant si besoin.")}
+        </p>
+        <button className="btn-danger" onClick={() => setOpen(true)}>
+          <Trash2 className="h-4 w-4" /> {t("Supprimer mon compte")}
+        </button>
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title={t("Supprimer définitivement le compte ?")}>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            remove.mutate();
+          }}
+        >
+          <Alert tone="warning">{t("Tous vos documents et données seront effacés. Les crédits restants sont perdus.")}</Alert>
+          {remove.isError && <Alert tone="error">{(remove.error as Error).message}</Alert>}
+          <div>
+            <label className="label" htmlFor="del-pwd">{t("Mot de passe actuel")}</label>
+            <input id="del-pwd" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          <div>
+            <label className="label" htmlFor="del-confirm">{t("Tapez {word} pour confirmer", { word })}</label>
+            <input id="del-confirm" className="input" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" className="btn-secondary" onClick={() => setOpen(false)}>{t("Annuler")}</button>
+            <button className="btn-danger" disabled={confirm.trim().toUpperCase() !== word || !password || remove.isPending}>
+              {remove.isPending && <Spinner />} {t("Supprimer définitivement")}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
 }
 
 export default function Account() {
@@ -171,6 +261,7 @@ export default function Account() {
           })}
         </div>
       </div>
+      <MyData />
     </div>
   );
 }

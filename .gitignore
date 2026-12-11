@@ -33,3 +33,6 @@ marketing/video/audio/
 *.log
 backend/outbox/
 *.tsbuildinfo
+
+# Docker : sauvegardes locales
+backups/

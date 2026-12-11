@@ -1,8 +1,9 @@
+import urllib.parse
 import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
@@ -90,7 +91,7 @@ def upload(
             continue
         rel = storage.save_file(ctx.workspace_id, content, mime)
         try:
-            analysis = reader.analyze(storage.full_path(rel))
+            analysis = reader.analyze(storage.Blob(content, storage.Path(rel).suffix.lower()))
         except Exception:
             storage.delete_file(rel)
             rejected.append({"filename": up.filename, "reason": tr("Fichier illisible ou corrompu")})
@@ -151,9 +152,11 @@ def get_document(doc_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> dict:
 
 
 @router.get("/{doc_id}/file")
-def get_file(doc_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> FileResponse:
+def get_file(doc_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> Response:
     doc = _get_doc(ctx, doc_id)
-    return FileResponse(storage.full_path(doc.storage_path), media_type=doc.mime_type, filename=doc.filename)
+    quoted = urllib.parse.quote(doc.filename)
+    return Response(storage.read_bytes(doc.storage_path), media_type=doc.mime_type,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quoted}"})
 
 
 @router.get("/{doc_id}/pages/{index}")
@@ -161,14 +164,14 @@ def get_page(doc_id: uuid.UUID, index: int, ctx: Ctx = Depends(get_ctx)) -> Resp
     doc = _get_doc(ctx, doc_id)
     if index < 0 or index >= max(doc.page_count, 1):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Page introuvable")
-    png = reader.render_page_png(storage.full_path(doc.storage_path), index, zoom=1.6)
+    png = reader.render_page_png(storage.load(doc.storage_path), index, zoom=1.6)
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/{doc_id}/locate")
 def locate(doc_id: uuid.UUID, q: str, ctx: Ctx = Depends(get_ctx)) -> dict:
     doc = _get_doc(ctx, doc_id)
-    return {"hits": reader.locate(storage.full_path(doc.storage_path), q)}
+    return {"hits": reader.locate(storage.load(doc.storage_path), q)}
 
 
 class ReprocessIn(BaseModel):

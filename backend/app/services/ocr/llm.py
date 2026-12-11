@@ -63,6 +63,7 @@ def call_json(
         model=model,
         temperature=0,
         max_completion_tokens=max_tokens,
+        store=False,  # RGPD : pas de conservation de la requête dans le tableau de bord OpenAI (stored completions)
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user_content}],
         response_format={"type": "json_schema", "json_schema": {"name": schema_name, "strict": True, "schema": schema}},
     )

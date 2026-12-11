@@ -14,7 +14,7 @@ from sqlalchemy import select, text
 from app.core.config import settings
 from app.core.database import system_session
 from app.models import Document, Job, Plan, Subscription, now_utc
-from app.services import credits
+from app.services import credits, gdpr
 from app.services.ocr.pipeline import process_document
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s : %(message)s")
@@ -117,11 +117,24 @@ def loop(worker_name: str) -> None:
         run_job(job)
 
 
+def purge() -> None:
+    """Durées de conservation RGPD (documents selon le plan, sessions, jetons, journal d'audit)."""
+    db = system_session()
+    try:
+        gdpr.purge(db)
+    finally:
+        db.close()
+
+
 def maintenance_loop() -> None:
+    last_purge = 0.0
     while not _stop.is_set():
         try:
             recover_stale_jobs()
             renew_credits()
+            if time.monotonic() - last_purge > 3600:  # purge horaire
+                purge()
+                last_purge = time.monotonic()
         except Exception:
             log.exception("Erreur de maintenance")
         _stop.wait(60)

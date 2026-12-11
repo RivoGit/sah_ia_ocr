@@ -6,6 +6,7 @@ import AppLayout from "./components/AppLayout";
 import Landing from "./pages/Landing";
 import { ForgotPassword, Login, Register, ResetPassword, VerifyEmail } from "./pages/Auth";
 import Account from "./pages/Account";
+import Privacy from "./pages/Privacy";
 import AdminAudit from "./pages/admin/Audit";
 import Dashboard from "./pages/Dashboard";
 import Documents from "./pages/Documents";
@@ -46,6 +47,8 @@ export default function App() {
       <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/confidentialite" element={<Privacy />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route
         path="/app"
         element={

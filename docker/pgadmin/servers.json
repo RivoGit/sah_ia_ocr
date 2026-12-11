@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "SAH-IA OCR (Docker)",
+      "Group": "SAH-IA OCR",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "sahia_ocr",
+      "Username": "postgres",
+      "SSLMode": "prefer",
+      "Comment": "Mot de passe : POSTGRES_PASSWORD du fichier .env"
+    }
+  }
+}

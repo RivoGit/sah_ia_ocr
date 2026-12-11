@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     refresh_token_days: int = 14
 
     storage_dir: Path = PROJECT_DIR / "storage"
+    # Clé AES-256 des fichiers stockés (base64, 32 octets) : python -c "from app.services.storage import generate_key; print(generate_key())"
+    # À SAUVEGARDER À PART : sans elle, les fichiers sont illisibles.
+    storage_encryption_key: str = ""
     max_upload_mb: int = 40
     worker_concurrency: int = 2
 
@@ -66,6 +69,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "JWT_SECRET absent, par défaut ou trop court (32 caractères minimum) : "
                     "générez-en un avec  python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
+            if not self.storage_encryption_key:
+                raise ValueError("STORAGE_ENCRYPTION_KEY manquante : les fichiers doivent être chiffrés en production")
         return self
 
     @property
