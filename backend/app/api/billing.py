@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.database import system_session
 from app.models import CreditLedger, Payment, Plan
 from app.seed import PACKS
-from app.services import billing, credits
+from app.services import audit, billing, credits
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -71,7 +71,10 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(get_ctx)) -> dict:
     if ctx.role not in ("owner", "admin"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Seul le propriétaire peut gérer l'abonnement")
     try:
-        return billing.checkout(ctx.db, ctx.workspace_id, ctx.user, body.kind, body.code, body.interval)
+        result = billing.checkout(ctx.db, ctx.workspace_id, ctx.user, body.kind, body.code, body.interval)
+        audit.record("billing.checkout", actor=ctx.user, workspace_id=ctx.workspace_id, target_type=body.kind,
+                     target_id=body.code, details={"interval": body.interval, "simulated": bool(result.get("simulated"))})
+        return result
     except billing.BillingError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 

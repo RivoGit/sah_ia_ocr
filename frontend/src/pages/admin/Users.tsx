@@ -16,6 +16,7 @@ interface AdminUser {
   full_name: string;
   is_active: boolean;
   is_superadmin: boolean;
+  email_verified: boolean;
   created_at: string;
   workspace: { id: string; name: string } | null;
   plan_code: string | null;
@@ -104,6 +105,7 @@ export function AdminUserDetail() {
   const [reason, setReason] = useState("");
   const [plan, setPlan] = useState("");
   const [password, setPassword] = useState("");
+  const [resetUrl, setResetUrl] = useState("");
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   const done = (text: string) => {
@@ -136,6 +138,12 @@ export function AdminUserDetail() {
     onError: fail,
   });
 
+  const resetLink = useMutation({
+    mutationFn: () => api<{ url: string }>(`/admin/users/${id}/reset-link`, { method: "POST" }),
+    onSuccess: (r) => setResetUrl(r.url),
+    onError: fail,
+  });
+
   if (!data) return <div className="grid h-64 place-items-center text-muted"><Spinner className="h-6 w-6" /></div>;
   const self = me?.user.id === data.id;
 
@@ -148,6 +156,7 @@ export function AdminUserDetail() {
         <h2 className="text-3xl">{data.full_name || data.email}</h2>
         {data.is_superadmin && <span className="badge bg-brand-50 text-brand"><ShieldCheck className="h-3 w-3" /> {t("Super-admin")}</span>}
         {!data.is_active && <span className="badge bg-flare/10 text-flare">{t("Désactivé")}</span>}
+        {!data.email_verified && <span className="badge bg-star/15 text-warn">{t("Adresse non confirmée")}</span>}
       </div>
       <p className="-mt-4 mb-6 text-sm text-muted">
         {t("{email} · espace « {workspace} » · inscrit le {date}", { email: data.email, workspace: data.workspace?.name, date: fmtDate(data.created_at) })}
@@ -210,6 +219,24 @@ export function AdminUserDetail() {
                 {t("Définir")}
               </button>
             </div>
+            {!data.email_verified && (
+              <button className="btn-secondary w-full" onClick={() => patch.mutate({ email_verified: true })}>
+                {t("Marquer l'adresse comme confirmée")}
+              </button>
+            )}
+            <button className="btn-secondary w-full" disabled={resetLink.isPending} onClick={() => resetLink.mutate()}>
+              {t("Créer un lien de réinitialisation")}
+            </button>
+            {resetUrl && (
+              <div className="space-y-1.5">
+                <div className="flex gap-2">
+                  <input className="input text-xs" readOnly value={resetUrl} onFocus={(e) => e.target.select()} aria-label={t("Lien de réinitialisation")} />
+                  <button className="btn-secondary" onClick={() => navigator.clipboard?.writeText(resetUrl)}>{t("Copier")}</button>
+                </div>
+                <p className="text-xs text-muted">{t("Valable 1 heure, usage unique. Transmettez-le à l'utilisateur par un canal sûr.")}</p>
+              </div>
+            )}
+            <p className="text-xs text-muted">{t("Changer le mot de passe ou désactiver le compte ferme toutes ses sessions.")}</p>
             {self && <p className="text-xs text-muted">{t("Vous ne pouvez pas désactiver votre propre compte ni retirer vos droits.")}</p>}
           </div>
         </div>

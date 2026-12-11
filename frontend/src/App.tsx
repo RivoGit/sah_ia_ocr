@@ -4,7 +4,9 @@ import { useAuth } from "./lib/auth";
 import { Spinner } from "./components/ui";
 import AppLayout from "./components/AppLayout";
 import Landing from "./pages/Landing";
-import { Login, Register } from "./pages/Auth";
+import { ForgotPassword, Login, Register, ResetPassword, VerifyEmail } from "./pages/Auth";
+import Account from "./pages/Account";
+import AdminAudit from "./pages/admin/Audit";
 import Dashboard from "./pages/Dashboard";
 import Documents from "./pages/Documents";
 import DocumentReview from "./pages/DocumentReview";
@@ -41,6 +43,9 @@ export default function App() {
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<PublicOnly><Login /></PublicOnly>} />
       <Route path="/register" element={<PublicOnly><Register /></PublicOnly>} />
+      <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route
         path="/app"
         element={
@@ -55,6 +60,7 @@ export default function App() {
         <Route path="data" element={<DataPage />} />
         <Route path="templates" element={<Templates />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="account" element={<Account />} />
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<AdminOverview />} />
           <Route path="users" element={<AdminUsers />} />
@@ -63,6 +69,7 @@ export default function App() {
           <Route path="plans" element={<AdminPlans />} />
           <Route path="templates" element={<AdminTemplates />} />
           <Route path="payments" element={<AdminPayments />} />
+          <Route path="audit" element={<AdminAudit />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

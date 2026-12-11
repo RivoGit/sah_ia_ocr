@@ -12,7 +12,7 @@ from app.i18n import tr
 from app.api.deps import Ctx, get_ctx
 from app.core.config import settings
 from app.models import CreditHold, Document, Extraction, Job, Template, now_utc
-from app.services import credits, storage
+from app.services import audit, credits, storage
 from app.services.ocr import document_reader as reader
 from app.services.ocr.pipeline import has_table
 from app.services.ocr.validator import validate
@@ -70,6 +70,7 @@ def upload(
     ctx: Ctx = Depends(get_ctx),
 ) -> dict:
     enforce(f"upload:{ctx.user.id}", UPLOAD_PER_USER)
+    ctx.require_verified_email()
     if mode == "accurate":
         ctx.require_feature("accurate_mode", "Le mode Précis est disponible à partir du plan Pro")
     tpl = _get_template(ctx, _parse_template_id(template_id))
@@ -78,12 +79,13 @@ def upload(
     batch_id = uuid.uuid4() if len(files) > 1 else None
     created, rejected = [], []
     for up in files:
-        mime = storage.guess_mime(up.filename or "", up.content_type)
-        content = up.file.read()
+        limit = settings.max_upload_mb * 1024 * 1024
+        content = up.file.read(limit + 1)  # jamais plus que la taille autorisée en mémoire
+        mime = storage.guess_mime(up.filename or "", up.content_type, content)
         if mime is None:
             rejected.append({"filename": up.filename, "reason": tr("Format non pris en charge (PDF, JPG, PNG, TIFF, WEBP)")})
             continue
-        if len(content) > settings.max_upload_mb * 1024 * 1024:
+        if len(content) > limit:
             rejected.append({"filename": up.filename, "reason": tr(f"Fichier trop volumineux (> {settings.max_upload_mb} Mo)")})
             continue
         rel = storage.save_file(ctx.workspace_id, content, mime)
@@ -176,6 +178,7 @@ class ReprocessIn(BaseModel):
 
 @router.post("/{doc_id}/reprocess")
 def reprocess(doc_id: uuid.UUID, body: ReprocessIn, ctx: Ctx = Depends(get_ctx)) -> dict:
+    ctx.require_verified_email()
     doc = _get_doc(ctx, doc_id)
     if doc.status in ("queued", "processing"):
         raise HTTPException(status.HTTP_409_CONFLICT, "Ce document est déjà en cours de traitement")
@@ -202,10 +205,12 @@ def delete_document(doc_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> dict:
     active_hold = ctx.db.scalar(select(CreditHold).where(CreditHold.document_id == doc.id, CreditHold.status == "active"))
     if active_hold:
         credits.release(ctx.db, ctx.workspace_id, doc.id)
-    path = doc.storage_path
+    path, name = doc.storage_path, doc.filename
     ctx.db.delete(doc)
     ctx.db.commit()
     storage.delete_file(path)
+    audit.record("document.delete", actor=ctx.user, workspace_id=ctx.workspace_id, target_type="document",
+                 target_id=doc_id, details={"filename": name})
     return {"ok": True}
 
 

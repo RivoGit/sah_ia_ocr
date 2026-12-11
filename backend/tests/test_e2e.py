@@ -17,6 +17,7 @@ if TEST_DB:
     os.environ["OPENAI_API_KEY"] = ""
     os.environ["APP_ENV"] = "development"
     os.environ["RATE_LIMIT_ENABLED"] = "false"
+    os.environ["REQUIRE_EMAIL_VERIFICATION"] = "false"  # les tests existants importent sans confirmer l'adresse
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "[Grand livre] GrandLivre_2026-2027.pdf"
 
@@ -26,6 +27,7 @@ def client(tmp_path_factory):
     from app.core.config import settings
 
     settings.storage_dir = tmp_path_factory.mktemp("storage")
+    settings.require_email_verification = False  # ce parcours importe sans confirmer l'adresse
     from fastapi.testclient import TestClient
 
     from app.main import app

@@ -17,7 +17,7 @@ from email_validator import EmailNotValidError, validate_email
 from app.core.database import scope_session, system_session
 from app.core.security import hash_password
 from app.models import Plan, now_utc
-from app.services import accounts, billing, credits
+from app.services import accounts, billing, credits, sessions
 
 
 def ask_password() -> str:
@@ -62,7 +62,9 @@ def main() -> int:
             user.is_superadmin, user.is_active = True, True
             if args.reset_password:
                 user.password_hash = hash_password(ask_password())
+                sessions.revoke_all(db, user.id, "password_reset")
             ws_id = accounts.user_workspace_id(db, user.id)
+        user.email_verified_at = user.email_verified_at or now_utc()  # compte créé par l'exploitant
         scope_session(db, ws_id, bypass=True)
         if args.plan != "free":
             billing.apply_plan(db, ws_id, args.plan, "month", "admin")

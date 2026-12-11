@@ -9,11 +9,12 @@ from sqlalchemy import Date, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.common import doc_out, template_out
-from app.api.deps import bearer
+from app.api.deps import authenticate, bearer
 from app.api.templates import TemplateIn, _clean_fields, slugify
 from app.core.database import get_db, scope_session
-from app.core.security import decode_token, hash_password
+from app.core.security import hash_password
 from app.models import (
+    AuditLog,
     CreditLedger,
     Document,
     LlmUsage,
@@ -26,7 +27,10 @@ from app.models import (
     WorkspaceMember,
     now_utc,
 )
-from app.services import billing, credits
+from app.core.config import settings
+from app.services import audit, billing, credits, sessions, tokens
+from app.i18n import tr
+from app.services.audit import ACTIONS
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -37,10 +41,7 @@ class Admin:
 
 
 def get_admin(creds=Depends(bearer), db: Session = Depends(get_db)) -> Admin:
-    user_id = decode_token(creds.credentials, "access") if creds else None
-    user = db.get(User, user_id) if user_id else None
-    if user is None or not user.is_active:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentification requise")
+    user, _ = authenticate(creds, db)
     if not user.is_superadmin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Réservé aux administrateurs")
     db.commit()
@@ -129,6 +130,7 @@ def _user_row(db: Session, u: User) -> dict:
     return {
         "id": str(u.id), "email": u.email, "full_name": u.full_name, "is_active": u.is_active,
         "is_superadmin": u.is_superadmin, "created_at": u.created_at.isoformat(),
+        "email_verified": u.email_verified_at is not None,
         "workspace": {"id": str(ws.id), "name": ws.name} if ws else None,
         "plan_code": sub.plan_code if sub else None, "subscription_status": sub.status if sub else None,
         "provider": sub.provider if sub else None,
@@ -177,6 +179,7 @@ class UserPatch(BaseModel):
     is_active: bool | None = None
     is_superadmin: bool | None = None
     new_password: str | None = Field(default=None, min_length=8, max_length=128)
+    email_verified: bool | None = None
 
 
 @router.patch("/users/{user_id}")
@@ -190,10 +193,32 @@ def update_user(user_id: uuid.UUID, body: UserPatch, a: Admin = Depends(get_admi
         u.is_active = body.is_active
     if body.is_superadmin is not None:
         u.is_superadmin = body.is_superadmin
+    if body.email_verified is not None:
+        u.email_verified_at = (u.email_verified_at or now_utc()) if body.email_verified else None
     if body.new_password:
         u.password_hash = hash_password(body.new_password)
+    closed = 0
+    if body.new_password or body.is_active is False:
+        # mot de passe changé ou compte désactivé : toutes les sessions de l'utilisateur sont fermées
+        closed = sessions.revoke_all(a.db, u.id, "admin")
     a.db.commit()
+    changes = body.model_dump(exclude_none=True)
+    if "new_password" in changes:
+        changes["new_password"] = "***"
+    audit.record("admin.user_update", actor=a.user, target_type="user", target_id=u.id,
+                 details={"email": u.email, "changes": changes, "sessions_closed": closed})
     return _user_row(a.db, u)
+
+
+@router.post("/users/{user_id}/reset-link")
+def reset_link(user_id: uuid.UUID, a: Admin = Depends(get_admin)) -> dict:
+    """Lien de réinitialisation du mot de passe (valable 1 h, usage unique), à transmettre soi-même à l'utilisateur
+    quand aucun service d'e-mails n'est configuré."""
+    u = _get_user(a.db, user_id)
+    raw = tokens.issue(a.db, u, "reset_password")
+    a.db.commit()
+    audit.record("admin.reset_link", actor=a.user, target_type="user", target_id=u.id, details={"email": u.email})
+    return {"url": f"{settings.frontend_url.rstrip('/')}/reset-password?token={raw}", "expires_in_minutes": 60}
 
 
 class CreditAdjust(BaseModel):
@@ -213,6 +238,8 @@ def adjust_credits(user_id: uuid.UUID, body: CreditAdjust, a: Admin = Depends(ge
     label = body.description.strip() or ("Bonus" if body.amount > 0 else "Retrait")
     credits.grant(a.db, ws_id, body.amount, body.bucket, "adjustment", f"{label} — ajustement par {a.user.email}")
     a.db.commit()
+    audit.record("admin.credits_adjust", actor=a.user, workspace_id=ws_id, target_type="user", target_id=user_id,
+                 details={"amount": body.amount, "bucket": body.bucket, "label": label})
     return credits.balances(a.db, ws_id)
 
 
@@ -229,6 +256,8 @@ def set_plan(user_id: uuid.UUID, body: PlanSet, a: Admin = Depends(get_admin)) -
     except billing.BillingError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     a.db.commit()
+    audit.record("admin.plan_set", actor=a.user, workspace_id=ws_id, target_type="user", target_id=user_id,
+                 details={"plan": body.plan_code, "interval": body.interval})
     return _user_row(a.db, _get_user(a.db, user_id))
 
 
@@ -289,6 +318,8 @@ def update_plan(code: str, body: PlanIn, a: Admin = Depends(get_admin)) -> dict:
     p.features = {**(p.features or {}), "custom_templates": body.custom_templates, "accurate_mode": body.accurate_mode,
                   "api": body.api, "chatbot": body.chatbot, "highlights": [h.strip() for h in body.highlights if h.strip()]}
     a.db.commit()
+    audit.record("admin.plan_update", actor=a.user, target_type="plan", target_id=code,
+                 details={"price_monthly_cents": p.price_monthly_cents, "monthly_credits": p.monthly_credits})
     return _plan_admin_out(p)
 
 
@@ -319,6 +350,7 @@ def create_system_template(body: TemplateIn, a: Admin = Depends(get_admin)) -> d
                  instructions=body.instructions, icon=body.icon, fields=_clean_fields(body.fields), checks=[])
     a.db.add(t)
     a.db.commit()
+    audit.record("admin.template_create", actor=a.user, target_type="template", target_id=t.id, details={"name": t.name})
     return template_out(t, localize=False)
 
 
@@ -331,6 +363,7 @@ def update_system_template(template_id: uuid.UUID, body: TemplateIn, a: Admin = 
     t.fields = fields
     t.checks = [c for c in t.checks or [] if {c.get("target"), c.get("table"), c.get("end"), c.get("start")} - {None} <= keys]
     a.db.commit()
+    audit.record("admin.template_update", actor=a.user, target_type="template", target_id=t.id, details={"name": t.name})
     return template_out(t, localize=False)
 
 
@@ -339,8 +372,10 @@ def delete_system_template(template_id: uuid.UUID, a: Admin = Depends(get_admin)
     t = _system_template(a.db, template_id)
     if t.code == "generique":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Le modèle générique sert de repli à la détection automatique")
+    name = t.name
     a.db.delete(t)
     a.db.commit()
+    audit.record("admin.template_delete", actor=a.user, target_type="template", target_id=template_id, details={"name": name})
     return {"ok": True}
 
 
@@ -354,3 +389,24 @@ def all_payments(a: Admin = Depends(get_admin)) -> list[dict]:
     return [{"id": str(p.id), "workspace": n, "provider": p.provider, "kind": p.kind, "description": p.description,
              "amount_cents": p.amount_cents, "currency": p.currency, "credits": p.credits, "status": p.status,
              "created_at": p.created_at.isoformat()} for p, n in rows]
+
+
+# ---------------------------------------------------------------- journal d'audit
+
+@router.get("/audit")
+def audit_log(action: str | None = None, q: str | None = None, limit: int = 50, offset: int = 0,
+              a: Admin = Depends(get_admin)) -> dict:
+    """Journal d'audit, le plus récent d'abord. action : préfixe (ex. « auth. », « admin. ») ; q : e-mail ou IP."""
+    stmt = select(AuditLog)
+    if action:
+        stmt = stmt.where(AuditLog.action.startswith(action))
+    if q:
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(AuditLog.actor_email.ilike(like), AuditLog.ip.ilike(like), AuditLog.target_id.ilike(like)))
+    total = a.db.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = a.db.scalars(stmt.order_by(AuditLog.id.desc()).limit(min(max(limit, 1), 200)).offset(max(offset, 0))).all()
+    return {"total": total, "items": [
+        {"id": r.id, "created_at": r.created_at.isoformat(), "action": r.action, "label": tr(ACTIONS.get(r.action, r.action)),
+         "actor_email": r.actor_email, "actor_id": str(r.actor_id) if r.actor_id else None,
+         "workspace_id": str(r.workspace_id) if r.workspace_id else None, "target_type": r.target_type,
+         "target_id": r.target_id, "ip": r.ip, "user_agent": r.user_agent, "details": r.details} for r in rows]}

@@ -31,3 +31,5 @@ marketing/video/audio/
 # Outils locaux
 .claude/settings.local.json
 *.log
+backend/outbox/
+*.tsbuildinfo

@@ -1,7 +1,9 @@
 import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { CreditCard, FileStack, LayoutDashboard, LogOut, Menu, Moon, Shapes, ShieldCheck, Sun, Table2, X } from "lucide-react";
+import { CreditCard, FileStack, LayoutDashboard, LogOut, MailWarning, Menu, Moon, Shapes, ShieldCheck, Sun, Table2, UserCog, X } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtInt } from "@/lib/format";
 import { Logo } from "./Logo";
@@ -14,7 +16,26 @@ const NAV = [
   { to: "/app/data", label: tk("Données"), icon: Table2 },
   { to: "/app/templates", label: tk("Modèles"), icon: Shapes },
   { to: "/app/billing", label: tk("Crédits & abonnement"), icon: CreditCard },
+  { to: "/app/account", label: tk("Mon compte"), icon: UserCog },
 ];
+
+/** Bandeau tant que l'adresse e-mail n'est pas confirmée (traitements bloqués). */
+function VerifyBanner({ email }: { email: string }) {
+  const resend = useMutation({ mutationFn: () => api("/auth/resend-verification", { method: "POST" }) });
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-star/30 bg-star/10 px-4 py-2.5 text-sm text-ink md:px-8">
+      <MailWarning className="h-4 w-4 shrink-0 text-warn" strokeWidth={1.8} />
+      <span className="flex-1">{t("Confirmez votre adresse {email} pour lancer des traitements : ouvrez le lien reçu par e-mail.", { email })}</span>
+      {resend.isSuccess ? (
+        <span className="text-ok">{t("E-mail envoyé.")}</span>
+      ) : (
+        <button className="link text-sm" disabled={resend.isPending} onClick={() => resend.mutate()}>
+          {resend.isError ? (resend.error as Error).message : t("Renvoyer l'e-mail")}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
@@ -113,6 +134,7 @@ export default function AppLayout() {
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </header>
+        {me && me.require_email_verification && !me.user.email_verified && <VerifyBanner email={me.user.email} />}
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1320px] px-4 py-8 md:px-8 md:py-10">
             <Outlet />

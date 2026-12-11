@@ -10,7 +10,7 @@ from app.api.common import doc_out, issues_out, template_name, template_out
 from app.i18n import localize_fields
 from app.api.deps import Ctx, get_ctx
 from app.models import Document, Extraction, Template
-from app.services import exports
+from app.services import audit, exports
 from app.services.templates_util import slug_filename
 
 router = APIRouter(tags=["data"])
@@ -80,4 +80,6 @@ def export(
     else:
         body = exports.to_xlsx(tdict, items)
         mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    audit.record("data.export", actor=ctx.user, workspace_id=ctx.workspace_id, target_type="template", target_id=tpl.id,
+                 details={"template": tpl.name, "format": format, "documents": len(items)})
     return Response(body, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}"'})

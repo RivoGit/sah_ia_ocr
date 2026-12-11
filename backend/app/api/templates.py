@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from app.api.common import template_name, template_out
 from app.i18n import get_lang, localize_checks, localize_fields, tr
 from app.api.deps import Ctx, get_ctx
+from app.services import audit
 from app.models import Template
 
 router = APIRouter(prefix="/templates", tags=["templates"])
@@ -154,6 +155,9 @@ def duplicate_template(template_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> d
 @router.delete("/{template_id}")
 def delete_template(template_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> dict:
     tpl = _get(ctx, template_id, editable=True)
+    name = tpl.name
     ctx.db.delete(tpl)
     ctx.db.commit()
+    audit.record("template.delete", actor=ctx.user, workspace_id=ctx.workspace_id, target_type="template",
+                 target_id=template_id, details={"name": name})
     return {"ok": True}

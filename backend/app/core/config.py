@@ -46,6 +46,16 @@ class Settings(BaseSettings):
 
     # Sécurité
     rate_limit_enabled: bool = True
+    require_email_verification: bool = True  # adresse confirmée avant de lancer des traitements
+
+    # E-mails (SMTP). Sans SMTP_HOST en développement : les e-mails sont écrits dans backend/outbox/
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    smtp_ssl: bool = False
+    mail_from: str = "SAH-IA OCR <no-reply@sahaza-group.com>"
 
     @model_validator(mode="after")
     def _check_production_secrets(self) -> "Settings":
@@ -57,6 +67,16 @@ class Settings(BaseSettings):
                     "JWT_SECRET absent, par défaut ou trop court (32 caractères minimum) : "
                     "générez-en un avec  python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
         return self
+
+    @property
+    def mail_enabled(self) -> bool:
+        """E-mails utilisables : SMTP configuré, ou développement (écrits dans backend/outbox/).
+        Sans e-mails en production : pas de vérification d'adresse exigée, réinitialisation par l'administrateur."""
+        return bool(self.smtp_host) or self.is_dev
+
+    @property
+    def email_verification_enforced(self) -> bool:
+        return self.require_email_verification and self.mail_enabled
 
     @property
     def is_dev(self) -> bool:

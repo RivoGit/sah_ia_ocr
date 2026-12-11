@@ -1,6 +1,8 @@
-import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Building2, Eye, EyeOff, FileCheck2, Lock, Mail, ScanText, ShieldCheck, Sparkles, User } from "lucide-react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { Logo, LogoMark } from "@/components/Logo";
 import { Alert, Spinner } from "@/components/ui";
@@ -176,6 +178,9 @@ export function Login() {
         {error && <Alert tone="error">{error}</Alert>}
         <Field id="email" label={t("E-mail")} icon={Mail} type="email" autoComplete="email" placeholder={t("vous@entreprise.com")} required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field id="password" label={t("Mot de passe")} icon={Lock} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <div className="text-right text-sm">
+          <Link to="/forgot-password" className="link font-light">{t("Mot de passe oublié ?")}</Link>
+        </div>
         <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
           {busy && <Spinner />} {t("Se connecter")}
         </button>
@@ -226,6 +231,142 @@ export function Register() {
       <p className="mt-8 border-t border-line pt-6 text-center text-sm font-light text-muted">
         {t("Déjà inscrit ?")} <Link to="/login" className="link">{t("Se connecter")}</Link>
       </p>
+    </Shell>
+  );
+}
+
+function BackToLogin() {
+  return (
+    <p className="mt-8 border-t border-line pt-6 text-center text-sm font-light text-muted">
+      <Link to="/login" className="link">{t("Retour à la connexion")}</Link>
+    </p>
+  );
+}
+
+export function ForgotPassword() {
+  const { data: config } = useQuery({ queryKey: ["auth-config"], queryFn: () => api<{ mail_enabled: boolean }>("/auth/config") });
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/forgot-password", { method: "POST", json: { email } });
+      setSent(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell title={t("Mot de passe oublié")} subtitle={t("Recevez un lien pour choisir un nouveau mot de passe.")}>
+      {!config ? (
+        <Spinner />
+      ) : !config.mail_enabled ? (
+        <Alert tone="info">
+          {t("L'envoi d'e-mails n'est pas encore disponible. Contactez votre administrateur : il peut vous transmettre un lien de réinitialisation.")}
+        </Alert>
+      ) : sent ? (
+        <Alert tone="success">
+          {t("Si un compte existe pour cette adresse, un e-mail avec un lien de réinitialisation vient d'être envoyé. Le lien est valable 1 heure ; pensez à vérifier vos courriers indésirables.")}
+        </Alert>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && <Alert tone="error">{error}</Alert>}
+          <Field id="email" label={t("E-mail")} icon={Mail} type="email" autoComplete="email" placeholder={t("vous@entreprise.com")} required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+            {busy && <Spinner />} {t("Envoyer le lien")}
+          </button>
+        </form>
+      )}
+      <BackToLogin />
+    </Shell>
+  );
+}
+
+export function ResetPassword() {
+  const [params] = useSearchParams();
+  const token = params.get("token") || "";
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (password !== confirm) return setError(t("Les deux mots de passe ne correspondent pas."));
+    setBusy(true);
+    setError("");
+    try {
+      await api("/auth/reset-password", { method: "POST", json: { token, password } });
+      setDone(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell title={t("Nouveau mot de passe")} subtitle={t("Choisissez le mot de passe de votre compte SAH-IA OCR.")}>
+      {!token ? (
+        <Alert tone="error">{t("Lien incomplet : ouvrez le lien reçu en entier, ou refaites une demande.")}</Alert>
+      ) : done ? (
+        <>
+          <Alert tone="success">{t("Mot de passe modifié. Toutes vos sessions ont été fermées : connectez-vous avec le nouveau mot de passe.")}</Alert>
+          <Link to="/login" className="btn-primary mt-6 h-11 w-full">{t("Se connecter")}</Link>
+        </>
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && <Alert tone="error">{error}</Alert>}
+          <Field id="password" label={t("Nouveau mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} hint={t("8 caractères minimum.")} />
+          <Field id="confirm" label={t("Confirmer le mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+            {busy && <Spinner />} {t("Enregistrer le mot de passe")}
+          </button>
+        </form>
+      )}
+      <BackToLogin />
+    </Shell>
+  );
+}
+
+export function VerifyEmail() {
+  const [params] = useSearchParams();
+  const token = params.get("token") || "";
+  const { authed } = useAuth();
+  const [state, setState] = useState<"pending" | "ok" | "error">(token ? "pending" : "error");
+  const [error, setError] = useState(token ? "" : t("Lien incomplet : ouvrez le lien reçu en entier."));
+  const sent = useRef(false);
+
+  useEffect(() => {
+    if (!token || sent.current) return;
+    sent.current = true; // une seule tentative (le lien ne sert qu'une fois)
+    api("/auth/verify-email", { method: "POST", json: { token } })
+      .then(() => setState("ok"))
+      .catch((err) => {
+        setState("error");
+        setError((err as Error).message);
+      });
+  }, [token]);
+
+  return (
+    <Shell title={t("Confirmation de l'adresse")} subtitle={t("Dernière étape avant vos premiers traitements.")}>
+      {state === "pending" && <Spinner />}
+      {state === "ok" && <Alert tone="success">{t("Adresse e-mail confirmée. Vous pouvez lancer vos traitements.")}</Alert>}
+      {state === "error" && <Alert tone="error">{error}</Alert>}
+      {state !== "pending" && (
+        <Link to={authed ? "/app" : "/login"} className="btn-primary mt-6 h-11 w-full">
+          {authed ? t("Aller à mon espace") : t("Se connecter")}
+        </Link>
+      )}
     </Shell>
   );
 }

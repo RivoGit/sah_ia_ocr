@@ -11,6 +11,7 @@ const TABS = [
   { to: "/app/admin/plans", label: tk("Plans & tarifs") },
   { to: "/app/admin/templates", label: tk("Modèles système") },
   { to: "/app/admin/payments", label: tk("Paiements") },
+  { to: "/app/admin/audit", label: tk("Journal d'audit") },
 ];
 
 export default function AdminLayout() {
