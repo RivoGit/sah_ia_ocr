@@ -1,0 +1,53 @@
+# Server overlay for the Sahaza host: routes the stack through the shared Caddy
+# (lucaslorentz/caddy-docker-proxy) on the external "proxy" network, with automatic HTTPS.
+# Enable it with COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml in .env.
+#
+#   APP_DOMAIN  interface (Nginx); its /api/* goes straight from Caddy to the backend, so the API sees
+#               the real client IP (rate limits are per IP; through Nginx every client would share Caddy's IP)
+#   API_DOMAIN  the API itself (documentation, health check, Stripe webhook)
+#
+# No host port is published for the interface: Caddy reaches the containers on the "proxy" network.
+
+x-extra-env: &extra-env
+  OPENAI_MODEL_FAST: ${OPENAI_MODEL_FAST:-gpt-4.1-mini}
+  OPENAI_MODEL_ACCURATE: ${OPENAI_MODEL_ACCURATE:-gpt-4.1}
+  OPENAI_PRICE_FAST_IN: ${OPENAI_PRICE_FAST_IN:-0.40}
+  OPENAI_PRICE_FAST_OUT: ${OPENAI_PRICE_FAST_OUT:-1.60}
+  OPENAI_PRICE_ACCURATE_IN: ${OPENAI_PRICE_ACCURATE_IN:-2.00}
+  OPENAI_PRICE_ACCURATE_OUT: ${OPENAI_PRICE_ACCURATE_OUT:-8.00}
+  CURRENCY: ${CURRENCY:-eur}
+  SIGNUP_CREDITS: ${SIGNUP_CREDITS:-50}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-40}
+
+services:
+  backend:
+    environment:
+      <<: *extra-env
+    networks: [default, proxy]
+    labels:
+      caddy_0: ${API_DOMAIN:?}
+      caddy_0.reverse_proxy: "{{upstreams 8000}}"
+      caddy_0.request_body.max_size: 45MB
+      caddy_0.header.Strict-Transport-Security: "max-age=31536000"
+      caddy_0.header.X-Content-Type-Options: nosniff
+      caddy_0.header.-Server: ""
+      caddy_1: ${APP_DOMAIN:?}
+      caddy_1.reverse_proxy: "/api/* {{upstreams 8000}}"
+      caddy_1.request_body: /api/*
+      caddy_1.request_body.max_size: 45MB
+
+  worker:
+    environment:
+      <<: *extra-env
+
+  frontend:
+    ports: !reset []
+    networks: [default, proxy]
+    labels:
+      caddy: ${APP_DOMAIN:?}
+      caddy.reverse_proxy: "{{upstreams 8080}}"
+      caddy.header.-Server: ""
+
+networks:
+  proxy:
+    external: true
