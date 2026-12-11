@@ -55,10 +55,17 @@ function Uploader({ templates }: { templates: Template[] }) {
     onError: (e) => setError((e as Error).message),
   });
 
+  // Copy the FileList before any state update: React may run the updater later, when the
+  // DataTransfer or the cleared <input> no longer holds the files.
+  const addFiles = (list: FileList | null) => {
+    const picked = Array.from(list ?? []);
+    if (picked.length) setFiles((prev) => [...prev, ...picked]);
+  };
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDrag(false);
-    setFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
+    addFiles(e.dataTransfer.files);
   };
 
   return (
@@ -94,9 +101,11 @@ function Uploader({ templates }: { templates: Template[] }) {
           multiple
           accept={ACCEPT}
           className="hidden"
+          // the input sits inside the clickable drop zone: keep its click from bubbling back to it
+          onClick={(e) => e.stopPropagation()}
           onChange={(e) => {
-            setFiles((prev) => [...prev, ...Array.from(e.target.files || [])]);
-            e.target.value = "";
+            addFiles(e.target.files);
+            e.target.value = ""; // allows picking the same file again
           }}
         />
       </div>
