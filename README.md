@@ -1,0 +1,104 @@
+# SAH-IA OCR
+
+OCR intelligente multi-documents : l'utilisateur choisit les données à extraire, l'IA (OpenAI) extrait, contrôle et livre les données en tableau, Excel, CSV ou JSON. Facturation à l'usage par crédits, abonnements et packs.
+
+**Stack** : React 18 + Vite + TypeScript + Tailwind · FastAPI · PostgreSQL 18 · OpenAI · Stripe — sans Docker ni Redis.
+
+Proposition produit complète : [docs/PROPOSITION.md](docs/PROPOSITION.md)
+
+## Structure
+
+```
+backend/   API FastAPI + worker de traitements (file d'attente PostgreSQL)
+  app/api/            routes : auth, documents, templates, data/exports, billing, dashboard
+  app/services/ocr/   lecture PDF/images, extraction OpenAI, normalisation, contrôles
+  app/services/       crédits (registre), facturation (Stripe / simulé), exports, stockage
+  alembic/            migrations (dont la Row-Level Security)
+frontend/  application React (thème Sahaza Group)
+storage/   fichiers importés (créé automatiquement, hors Git)
+samples/   documents d'exemple
+```
+
+## Installation (Windows, une seule fois)
+
+1. **Base de données** — la base `sahia_ocr` existe. Créer le rôle applicatif (recommandé, sinon la RLS est contournée par un superutilisateur) en adaptant le mot de passe dans le script :
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d sahia_ocr -f backend\scripts\create_app_role.sql
+```
+
+2. **Configuration** — compléter `backend/.env` (modèle : `backend/.env.example`) : `DATABASE_URL`, `OPENAI_API_KEY`. Sans `STRIPE_SECRET_KEY`, les paiements sont simulés (mode test).
+
+3. **Dépendances**
+
+```powershell
+cd backend; python -m venv .venv; .\.venv\Scripts\pip install -r requirements.txt; cd ..
+```
+
+```powershell
+cd frontend; npm install; cd ..
+```
+
+4. **Tables + données de référence** (plans, 9 modèles d'extraction)
+
+```powershell
+cd backend; .\.venv\Scripts\alembic upgrade head; .\.venv\Scripts\python -m app.seed; cd ..
+```
+
+`app.seed` n'ajoute que les plans et modèles manquants ; `--force` réécrit aussi ceux modifiés depuis l'administration.
+
+5. **Compte super-administrateur** (le mot de passe est demandé dans le terminal)
+
+```powershell
+cd backend; .\.venv\Scripts\python -m app.create_admin vous@sahaza-group.com --name "Votre nom"; cd ..
+```
+
+Options : `--plan business` (défaut), `--credits 10000` (crédits de développement, défaut), `--reset-password` pour un compte existant.
+Le menu **Administration** apparaît ensuite dans la barre latérale : vue d'ensemble (revenus, coût OpenAI, échecs),
+utilisateurs (crédits, plan, désactivation, mot de passe), tous les documents, plans & tarifs, modèles système, paiements.
+
+## Lancer (3 terminaux)
+
+```powershell
+cd backend; .\.venv\Scripts\uvicorn app.main:app --reload --port 8000
+```
+
+```powershell
+cd backend; .\.venv\Scripts\python -m app.worker
+```
+
+```powershell
+cd frontend; npm run dev
+```
+
+Application : http://localhost:5173 · Documentation API : http://localhost:8000/api/docs
+
+## Stripe (quand le compte est prêt)
+
+1. Renseigner `STRIPE_SECRET_KEY` (clé de test `sk_test_…`) : les produits et prix sont créés automatiquement au premier achat.
+2. Webhook local avec la CLI Stripe, puis copier le secret `whsec_…` dans `STRIPE_WEBHOOK_SECRET` :
+
+```powershell
+stripe listen --forward-to localhost:8000/api/billing/webhook/stripe
+```
+
+3. Activer le portail client dans le tableau de bord Stripe (Paramètres → Billing → Customer portal).
+
+## Crédits
+
+| Action | Crédits |
+|---|---|
+| Page PDF à texte natif | 1 / page |
+| Page scannée ou photo | 2 / page |
+| Tableau de lignes | +1 / page |
+| Mode Précis | × 2 |
+| Classification, contrôles, révision, exports | gratuit |
+| Échec du traitement | non débité |
+
+Les crédits sont **réservés** à l'import, **débités au coût réel** en fin de traitement, **libérés** en cas d'échec. Registre en ajout seul (`credit_ledger`). Le coût OpenAI réel de chaque traitement est enregistré dans `llm_usage`.
+
+## Tests
+
+```powershell
+cd backend; .\.venv\Scripts\python -m pytest -q
+```

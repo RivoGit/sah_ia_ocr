@@ -1,0 +1,108 @@
+from typing import Literal
+
+from app.i18n import localize_plan_dict, tr
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from app.api.deps import Ctx, get_ctx
+from app.core.config import settings
+from app.core.database import system_session
+from app.models import CreditLedger, Payment, Plan
+from app.seed import PACKS
+from app.services import billing, credits
+
+router = APIRouter(prefix="/billing", tags=["billing"])
+
+
+def plan_out(p: Plan) -> dict:
+    return localize_plan_dict({"code": p.code, "name": p.name, "description": p.description,
+            "price_monthly_cents": p.price_monthly_cents, "price_yearly_cents": p.price_yearly_cents,
+            "monthly_credits": p.monthly_credits, "seats": p.seats, "features": p.features})
+
+
+@router.get("/plans")
+def plans() -> dict:
+    db = system_session()
+    try:
+        rows = db.scalars(select(Plan).where(Plan.is_public).order_by(Plan.sort_order)).all()
+        return {"currency": settings.currency, "plans": [plan_out(p) for p in rows], "packs": PACKS,
+                "simulated": settings.billing_simulated,
+                "credit_rules": {"native_page": credits.CREDITS_NATIVE_PAGE, "scanned_page": credits.CREDITS_SCANNED_PAGE,
+                                 "table_per_page": credits.CREDITS_TABLE_PER_PAGE,
+                                 "accurate_multiplier": credits.ACCURATE_MULTIPLIER}}
+    finally:
+        db.close()
+
+
+@router.get("/summary")
+def summary(ctx: Ctx = Depends(get_ctx)) -> dict:
+    sub = billing.ensure_subscription(ctx.db, ctx.workspace_id)
+    ctx.db.commit()
+    plan = ctx.db.get(Plan, sub.plan_code)
+    ledger = ctx.db.scalars(select(CreditLedger).where(CreditLedger.workspace_id == ctx.workspace_id)
+                            .order_by(CreditLedger.created_at.desc()).limit(100)).all()
+    payments = ctx.db.scalars(select(Payment).where(Payment.workspace_id == ctx.workspace_id)
+                              .order_by(Payment.created_at.desc()).limit(50)).all()
+    return {
+        "subscription": {"plan_code": sub.plan_code, "interval": sub.interval, "status": sub.status,
+                         "provider": sub.provider, "cancel_at_period_end": sub.cancel_at_period_end,
+                         "credits_renew_at": sub.credits_renew_at.isoformat() if sub.credits_renew_at else None,
+                         "current_period_end": sub.current_period_end.isoformat() if sub.current_period_end else None},
+        "plan": plan_out(plan),
+        "credits": credits.balances(ctx.db, ctx.workspace_id),
+        "ledger": [{"id": e.id, "amount": e.amount, "bucket": e.bucket, "kind": e.kind, "description": tr(e.description),
+                    "created_at": e.created_at.isoformat()} for e in ledger],
+        "payments": [{"id": str(p.id), "provider": p.provider, "kind": p.kind, "description": tr(p.description),
+                      "amount_cents": p.amount_cents, "currency": p.currency, "credits": p.credits,
+                      "status": p.status, "created_at": p.created_at.isoformat()} for p in payments],
+        "simulated": settings.billing_simulated,
+    }
+
+
+class CheckoutIn(BaseModel):
+    kind: Literal["plan", "pack"]
+    code: str
+    interval: Literal["month", "year"] = "month"
+
+
+@router.post("/checkout")
+def checkout(body: CheckoutIn, ctx: Ctx = Depends(get_ctx)) -> dict:
+    if ctx.role not in ("owner", "admin"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Seul le propriétaire peut gérer l'abonnement")
+    try:
+        return billing.checkout(ctx.db, ctx.workspace_id, ctx.user, body.kind, body.code, body.interval)
+    except billing.BillingError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.post("/portal")
+def portal(ctx: Ctx = Depends(get_ctx)) -> dict:
+    try:
+        return billing.portal(ctx.db, ctx.workspace_id)
+    except billing.BillingError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.post("/cancel")
+def cancel(ctx: Ctx = Depends(get_ctx)) -> dict:
+    try:
+        billing.cancel_simulated(ctx.db, ctx.workspace_id)
+        ctx.db.commit()
+        return {"ok": True}
+    except billing.BillingError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+@router.post("/webhook/stripe", include_in_schema=False)
+async def stripe_webhook(request: Request, stripe_signature: str = Header(default="")) -> dict:
+    payload = await request.body()
+    db = system_session()
+    try:
+        event = billing.handle_stripe_event(db, payload, stripe_signature)
+        return {"received": event}
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Webhook refusé : {exc}") from exc
+    finally:
+        db.close()

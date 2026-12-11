@@ -1,0 +1,346 @@
+"""Multilingue FR / EN côté API.
+
+La langue de chaque requête vient de l'en-tête Accept-Language (envoyé par l'interface) ; le français reste
+la langue de référence : les textes sont écrits en français dans le code et en base, et tr() renvoie leur
+traduction anglaise quand la requête est en anglais.
+
+Traduit à l'affichage : messages d'erreur, statuts, contrôles, historique des crédits, modèles système et
+plans (nom, description, libellés). Jamais traduit : les données extraites des documents, les modèles
+personnalisés des clients, les consignes envoyées à l'IA, et les écrans d'administration (données sources).
+"""
+import contextvars
+import re
+
+LANGS = ("fr", "en")
+_lang: contextvars.ContextVar[str] = contextvars.ContextVar("lang", default="fr")
+
+
+def get_lang() -> str:
+    return _lang.get()
+
+
+def set_lang(lang: str) -> contextvars.Token:
+    return _lang.set(lang if lang in LANGS else "fr")
+
+
+def parse_accept_language(header: str | None) -> str:
+    """Première langue reconnue de l'en-tête (« en-GB,en;q=0.9,fr;q=0.8 » -> en). Défaut : fr."""
+    for part in (header or "").split(","):
+        code = part.split(";")[0].strip().lower()[:2]
+        if code in LANGS:
+            return code
+    return "fr"
+
+
+class LanguageMiddleware:
+    """Middleware ASGI : fixe la langue de la requête (Accept-Language ou ?lang=fr|en)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = dict(scope.get("headers") or [])
+        lang = parse_accept_language(headers.get(b"accept-language", b"").decode("latin-1"))
+        query = scope.get("query_string", b"").decode("latin-1")
+        m = re.search(r"(?:^|&)lang=(fr|en)(?:&|$)", query)
+        if m:
+            lang = m.group(1)
+        token = set_lang(lang)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _lang.reset(token)
+
+
+# ---------------------------------------------------------------- textes fixes
+
+EN: dict[str, str] = {
+    # statuts des documents
+    "Importé": "Uploaded",
+    "En file d'attente": "Queued",
+    "En cours": "Processing",
+    "À vérifier": "To review",
+    "Validé": "Validated",
+    "Échec": "Failed",
+    "Crédits insuffisants": "Insufficient credits",
+    # erreurs de l'API
+    "50 fichiers maximum par envoi": "50 files maximum per upload",
+    "Aucun espace de travail": "No workspace",
+    "Aucune extraction pour ce document": "No extraction for this document",
+    "Authentification requise": "Authentication required",
+    "Ce document est déjà en cours de traitement": "This document is already being processed",
+    "Compte désactivé": "Account disabled",
+    "Document introuvable": "Document not found",
+    "E-mail ou mot de passe incorrect": "Incorrect email or password",
+    "Identifiants invalides": "Invalid identifiers",
+    "Impossible de supprimer un document en cours de traitement": "A document being processed cannot be deleted",
+    "Le modèle générique sert de repli à la détection automatique": "The generic template is the fallback for automatic detection",
+    "Les modèles système ne sont pas modifiables : dupliquez-le": "System templates cannot be edited: duplicate it",
+    "Modèle introuvable": "Template not found",
+    "Modèle invalide": "Invalid template",
+    "Modèle système introuvable": "System template not found",
+    "Montant nul": "Amount is zero",
+    "Page introuvable": "Page not found",
+    "Plan introuvable": "Plan not found",
+    "Réservé aux administrateurs": "Administrators only",
+    "Session expirée": "Session expired",
+    "Session invalide ou expirée": "Invalid or expired session",
+    "Seul le propriétaire peut gérer l'abonnement": "Only the owner can manage the subscription",
+    "Un compte existe déjà avec cet e-mail": "An account already exists with this email",
+    "Utilisateur introuvable": "User not found",
+    "Utilisateur sans espace de travail": "User has no workspace",
+    "Vous ne pouvez pas retirer vos propres droits ni vous désactiver": "You cannot remove your own rights or disable yourself",
+    "Le mode Précis est disponible à partir du plan Pro": "Accurate mode is available from the Pro plan",
+    "Les modèles personnalisés sont disponibles à partir du plan Starter": "Custom templates are available from the Starter plan",
+    "Pack inconnu": "Unknown pack",
+    "Plan inconnu": "Unknown plan",
+    "Plan invalide": "Invalid plan",
+    "Périodicité invalide": "Invalid billing period",
+    "Paiement indisponible : Stripe n'est pas configuré": "Payment unavailable: Stripe is not configured",
+    "Aucun abonnement Stripe à gérer": "No Stripe subscription to manage",
+    "Utilisez le portail de paiement pour gérer cet abonnement": "Use the payment portal to manage this subscription",
+    "Chemin de stockage invalide": "Invalid storage path",
+    # import et traitement
+    "Format non pris en charge (PDF, JPG, PNG, TIFF, WEBP)": "Unsupported format (PDF, JPG, PNG, TIFF, WEBP)",
+    "Fichier illisible ou corrompu": "Unreadable or corrupted file",
+    "Délai de traitement dépassé": "Processing timed out",
+    "Clé OpenAI manquante : renseignez OPENAI_API_KEY dans backend/.env": "Missing OpenAI key: set OPENAI_API_KEY in backend/.env",
+    # historique des crédits
+    "Crédits de bienvenue — plan Gratuit": "Welcome credits — Free plan",
+    "Expiration des crédits du cycle précédent": "Expiry of previous cycle credits",
+    "Crédits de développement (administrateur)": "Development credits (administrator)",
+    "Bonus": "Bonus",
+    "Retrait": "Withdrawal",
+    "annuel": "yearly",
+    "mensuel": "monthly",
+    # exports
+    "Document": "Document",
+    "Statut": "Status",
+    "N°": "No.",
+    "Aucune donnée": "No data",
+    # plans
+    "Gratuit": "Free",
+    "Pour découvrir SAH-IA OCR.": "To discover SAH-IA OCR.",
+    "Pour les indépendants et petites structures.": "For freelancers and small businesses.",
+    "Pour les équipes comptables et administratives.": "For accounting and administrative teams.",
+    "Pour les volumes importants et les équipes.": "For large volumes and teams.",
+    "50 crédits / mois": "50 credits / month",
+    "500 crédits / mois": "500 credits / month",
+    "2 000 crédits / mois": "2,000 credits / month",
+    "6 000 crédits / mois": "6,000 credits / month",
+    "Modèles prêts à l'emploi": "Ready-made templates",
+    "Exports CSV, Excel, JSON": "CSV, Excel, JSON exports",
+    "Historique 30 jours": "30-day history",
+    "Modèles personnalisés": "Custom templates",
+    "Tous les exports": "All exports",
+    "Historique illimité": "Unlimited history",
+    "Mode Précis (double lecture)": "Accurate mode (double read)",
+    "Assistant IA et API (bientôt)": "AI assistant and API (coming soon)",
+    "Tout Starter inclus": "Everything in Starter",
+    "5 utilisateurs (bientôt)": "5 users (coming soon)",
+    "Support prioritaire": "Priority support",
+    "Tout Pro inclus": "Everything in Pro",
+    # modèles système : noms et descriptions
+    "Facture": "Invoice",
+    "Factures fournisseurs ou clients : en-tête, totaux et lignes.": "Supplier or customer invoices: header, totals and lines.",
+    "Reçu / Ticket": "Receipt",
+    "Tickets de caisse et reçus de paiement.": "Till receipts and payment receipts.",
+    "Relevé bancaire": "Bank statement",
+    "Relevés de compte : soldes et opérations.": "Account statements: balances and transactions.",
+    "Grand livre comptable": "General ledger",
+    "Totaux débit / crédit par compte (repris du workflow n8n).": "Debit / credit totals per account (from the n8n workflow).",
+    "Bulletin de paie": "Payslip",
+    "Fiches de paie : salarié, brut, cotisations, net.": "Payslips: employee, gross, contributions, net.",
+    "Bon de commande": "Purchase order",
+    "Bons de commande et devis.": "Purchase orders and quotes.",
+    "Pièce d'identité": "ID document",
+    "CIN, passeport, permis de conduire.": "National ID card, passport, driving licence.",
+    "Contrat": "Contract",
+    "Contrats : parties, dates, montants, clauses clés.": "Contracts: parties, dates, amounts, key clauses.",
+    "Document générique": "Generic document",
+    "Tout autre document : informations principales et éléments clés.": "Any other document: main information and key elements.",
+    # modèles système : champs, colonnes, aides et contrôles
+    "Acheteur": "Buyer",
+    "Adresse": "Address",
+    "Adresse client": "Customer address",
+    "Adresse de livraison": "Delivery address",
+    "Adresse fournisseur": "Supplier address",
+    "Article": "Item",
+    "Articles": "Items",
+    "Banque": "Bank",
+    "Base": "Base",
+    "Clauses clés": "Key clauses",
+    "Client": "Customer",
+    "Code ISO : EUR, MGA, USD…": "ISO code: EUR, MGA, USD…",
+    "Code compte": "Account code",
+    "Commerçant": "Merchant",
+    "Comptes": "Accounts",
+    "Conditions de paiement": "Payment terms",
+    "Cotisations salariales": "Employee contributions",
+    "Crédit": "Credit",
+    "Date": "Date",
+    "Date d'expiration": "Expiry date",
+    "Date d'échéance": "Due date",
+    "Date d'édition": "Print date",
+    "Date de début": "Start date",
+    "Date de délivrance": "Issue date",
+    "Date de facture": "Invoice date",
+    "Date de fin": "End date",
+    "Date de livraison": "Delivery date",
+    "Date de naissance": "Date of birth",
+    "Date de paiement": "Payment date",
+    "Date de signature": "Signature date",
+    "Destinataire": "Recipient",
+    "Devise": "Currency",
+    "Durée": "Duration",
+    "Débit": "Debit",
+    "Début de période": "Period start",
+    "Désignation": "Description",
+    "Employeur": "Employer",
+    "Fin de période": "Period end",
+    "Fournisseur": "Supplier",
+    "HT + TVA = TTC": "Net + VAT = Gross",
+    "Heure": "Time",
+    "IBAN / RIB": "IBAN / bank details",
+    "Identifiant fiscal fournisseur": "Supplier tax ID",
+    "Libellé": "Label",
+    "Lieu de naissance": "Place of birth",
+    "Lignes": "Lines",
+    "Loi applicable": "Governing law",
+    "Matricule": "Employee ID",
+    "Montant": "Amount",
+    "Montant HT": "Net amount",
+    "Montant total": "Total amount",
+    "Moyen de paiement": "Payment method",
+    "NIF, STAT, SIRET ou n° TVA": "NIF, STAT, SIRET or VAT no.",
+    "Nationalité": "Nationality",
+    "Net imposable": "Taxable net",
+    "Net à payer": "Net pay",
+    "Nom": "Last name",
+    "Numéro": "Number",
+    "N° de commande": "Order no.",
+    "N° de compte / IBAN": "Account no. / IBAN",
+    "N° de facture": "Invoice no.",
+    "Opérations": "Transactions",
+    "Part patronale": "Employer share",
+    "Part salariale": "Employee share",
+    "Parties": "Parties",
+    "Poste / emploi": "Position / job",
+    "Prix unitaire": "Unit price",
+    "Prénoms": "First names",
+    "Période": "Period",
+    "Qté": "Qty",
+    "Rubrique": "Item",
+    "Rubriques": "Pay items",
+    "Référence": "Reference",
+    "Résumé": "Summary",
+    "Résumé des obligations, résiliation, pénalités": "Summary of obligations, termination, penalties",
+    "Résumé du contenu en 2 à 3 phrases": "Summary of the content in 2 to 3 sentences",
+    "Rôle": "Role",
+    "Salaire brut": "Gross salary",
+    "Salarié": "Employee",
+    "Sexe": "Sex",
+    "Société": "Company",
+    "Solde final": "Closing balance",
+    "Solde initial": "Opening balance",
+    "Solde initial − débits + crédits = solde final": "Opening balance − debits + credits = closing balance",
+    "Somme des articles = Total": "Sum of items = Total",
+    "Somme des lignes = Total HT": "Sum of lines = Net total",
+    "TVA": "VAT",
+    "TVA %": "VAT %",
+    "Taux": "Rate",
+    "Titre": "Title",
+    "Titre / objet": "Title / subject",
+    "Titulaire": "Account holder",
+    "Total HT": "Net total",
+    "Total TTC": "Total incl. tax",
+    "Total TVA": "VAT total",
+    "Total crédit": "Total credit",
+    "Total débit": "Total debit",
+    "Total payé": "Total paid",
+    "Type de contrat": "Contract type",
+    "Type de document": "Document type",
+    "Valeur": "Value",
+    "Éléments clés": "Key elements",
+    "Émetteur": "Issuer",
+}
+
+# ---------------------------------------------------------------- textes avec variables
+# (motif, gabarit anglais, indices des groupes à traduire eux-mêmes — les autres sont repris tels quels)
+
+_Pattern = tuple[re.Pattern, str, tuple[int, ...]]
+PATTERNS: list[_Pattern] = [
+    (re.compile(r"Le tableau « (.+) » doit avoir des colonnes"), "The table “{0}” must have columns", ()),
+    (re.compile(r"Type de champ invalide : (.+)"), "Invalid field type: {0}", ()),
+    (re.compile(r"Type de colonne invalide : (.+)"), "Invalid column type: {0}", ()),
+    (re.compile(r"Solde (\w+) insuffisant \((.+)\)"), "Insufficient {0} balance ({1})", ()),
+    (re.compile(r"Webhook refusé : (.+)", re.S), "Webhook rejected: {0}", ()),
+    (re.compile(r"(\d+) crédits nécessaires"), "{0} credits required", ()),
+    (re.compile(r"Trop de tentatives : réessayez dans (\d+) min"), "Too many attempts: try again in {0} min", ()),
+    (re.compile(r"Fichier trop volumineux \(> (\d+) Mo\)"), "File too large (> {0} MB)", ()),
+    (re.compile(r"Le modèle a refusé : (.+)", re.S), "The model refused: {0}", ()),
+    (re.compile(r"JSON invalide renvoyé par le modèle : (.*)", re.S), "Invalid JSON returned by the model: {0}", ()),
+    # historique des crédits et paiements
+    (re.compile(r"Extraction « (.+) » \((.+)\)"), "Extraction “{0}” ({1})", (1,)),
+    (re.compile(r"(.+) — ajustement par (.+)"), "{0} — adjustment by {1}", (0,)),
+    (re.compile(r"Crédits mensuels — plan (.+)"), "Monthly credits — {0} plan", (0,)),
+    (re.compile(r"Achat (.+)"), "Purchase: {0}", (0,)),
+    (re.compile(r"Abonnement (.+) \((annuel|mensuel)\)"), "{0} subscription ({1})", (0, 1)),
+    (re.compile(r"Abonnement (.+)"), "{0} subscription", (0,)),
+]
+
+
+def tr(text: str | None) -> str | None:
+    """Traduction du texte français dans la langue de la requête (inchangé en français ou si inconnu)."""
+    if not text or get_lang() == "fr":
+        return text
+    if text in EN:
+        return EN[text]
+    for pat, template, translate in PATTERNS:
+        m = pat.fullmatch(text)
+        if m:
+            groups = [tr(g) if i in translate else g for i, g in enumerate(m.groups())]
+            return template.format(*groups)
+    return text
+
+
+# ---------------------------------------------------------------- modèles système et plans
+
+def localize_fields(fields: list[dict]) -> list[dict]:
+    """Copie des champs d'un modèle système avec libellés et aides traduits (clés inchangées)."""
+    if get_lang() == "fr":
+        return fields
+    out = []
+    for f in fields or []:
+        g = {**f, "label": tr(f.get("label")), "description": tr(f.get("description"))}
+        if f.get("columns"):
+            g["columns"] = [{**c, "label": tr(c.get("label")), "description": tr(c.get("description"))} for c in f["columns"]]
+        out.append(g)
+    return out
+
+
+def localize_checks(checks: list[dict]) -> list[dict]:
+    if get_lang() == "fr":
+        return checks
+    return [{**c, "label": tr(c.get("label"))} for c in checks or []]
+
+
+def localize_template_dict(d: dict) -> dict:
+    """Modèle système sérialisé (template_out) : nom, description, champs et contrôles traduits."""
+    if get_lang() == "fr" or not d.get("is_system", True):
+        return d
+    return {**d, "name": tr(d.get("name")), "description": tr(d.get("description")),
+            "fields": localize_fields(d.get("fields") or []), "checks": localize_checks(d.get("checks") or [])}
+
+
+def localize_plan_dict(d: dict) -> dict:
+    if get_lang() == "fr":
+        return d
+    features = dict(d.get("features") or {})
+    if features.get("highlights"):
+        features["highlights"] = [tr(h) for h in features["highlights"]]
+    return {**d, "name": tr(d.get("name")), "description": tr(d.get("description")), "features": features}
+
+

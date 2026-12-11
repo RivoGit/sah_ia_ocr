@@ -1,0 +1,52 @@
+{
+  "voice": "fr-FR-YvesNeural",
+  "rate": "+9%",
+  "pitch": "-8Hz",
+  "scenes": [
+    {
+      "id": "s1_probleme",
+      "titre": "Le problème",
+      "texte": "Factures, relevés bancaires, grands livres, bulletins de paie… Chaque jour, vos équipes ressaisissent des centaines de lignes à la main. C'est lent, c'est coûteux… et la moindre erreur se paie cher."
+    },
+    {
+      "id": "s2_marque",
+      "titre": "Présentation",
+      "texte": "Et si vos documents devenaient des données fiables, en quelques secondes ? Découvrez Sa-IA OCR : l'OCR intelligente signée Sahaza Group."
+    },
+    {
+      "id": "s3_application",
+      "titre": "Ce que fait l'application",
+      "texte": "Le principe est simple. Vous déposez vos PDF ou vos scans. Vous choisissez exactement les champs à extraire : fournisseur, date, montant, lignes de tableau… Neuf modèles sont prêts à l'emploi, et vous pouvez créer les vôtres."
+    },
+    {
+      "id": "s4_ia",
+      "titre": "Le rôle de l'IA",
+      "texte": "C'est là que l'intelligence artificielle entre en jeu. Elle lit chaque page comme un expert : texte natif ou document scanné, elle comprend la mise en page, reconnaît le type de document, et extrait chaque valeur avec un score de confiance."
+    },
+    {
+      "id": "s5_controle",
+      "titre": "Contrôle et validation",
+      "texte": "Mieux encore : elle vérifie ! Totaux, soldes, formats de date… Tout ce qui semble douteux est signalé. Vous corrigez si besoin, le document source sous les yeux, et vous validez en un clic."
+    },
+    {
+      "id": "s6_donnees",
+      "titre": "Données et exports",
+      "texte": "Vos données sont aussitôt rangées dans un tableau clair, prêtes à partir vers Excel, CSV ou jizone, et vers tous vos outils de gestion."
+    },
+    {
+      "id": "s7_benefices",
+      "titre": "Les bénéfices",
+      "texte": "Le résultat ? Des heures de saisie économisées chaque semaine. Des erreurs repérées avant qu'elles ne coûtent. Des données privées, isolées par espace de travail. Et vous ne payez que ce que vous utilisez, grâce aux crédits, avec cinquante crédits offerts chaque mois."
+    },
+    {
+      "id": "s8_resume",
+      "titre": "Résumé des étapes",
+      "texte": "En résumé : un, importez. Deux, choisissez vos champs. Trois, l'IA extrait. Quatre, elle vérifie. Cinq, vous validez. Six, vous exportez. Six étapes. Quelques secondes."
+    },
+    {
+      "id": "s9_conclusion",
+      "titre": "Conclusion",
+      "texte": "Sa-IA OCR, par Sahaza Group : vos documents deviennent des données. Pour une démonstration ou plus d'informations, écrivez-nous à contact, arobase, sahaza tiret group, point com."
+    }
+  ]
+}

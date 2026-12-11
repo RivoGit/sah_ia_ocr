@@ -1,0 +1,231 @@
+import { useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Building2, Eye, EyeOff, FileCheck2, Lock, Mail, ScanText, ShieldCheck, Sparkles, User } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { Logo, LogoMark } from "@/components/Logo";
+import { Alert, Spinner } from "@/components/ui";
+import { LangSwitch } from "@/components/LangSwitch";
+import { fmtMoney } from "@/lib/format";
+import { rich, t, tk } from "@/lib/i18n";
+
+/** Motif d'hexagones Sahaza, en filigrane. */
+function HexPattern() {
+  return (
+    <svg className="absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden>
+      <defs>
+        <pattern id="hex" width="56" height="97" patternUnits="userSpaceOnUse" patternTransform="scale(1.1)">
+          <path d="M28 0 52 14v28L28 56 4 42V14Z M28 97 52 83V69 M28 97 4 83V69 M28 56v13" fill="none" stroke="#e7b4b1" strokeWidth="0.8" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#hex)" />
+    </svg>
+  );
+}
+
+/** Aperçu d'une extraction : fichier → champs + confiance. */
+function ExtractionPreview() {
+  const rows: [string, string, string][] = [
+    [t("Fournisseur"), "Sahaza Distribution", "bg-ok"],
+    [t("N° facture"), "FA-2026-0412", "bg-ok"],
+    [t("Date"), "03/12/2026", "bg-ok"],
+    [t("Total TTC"), fmtMoney(124800, "eur"), "bg-star"],
+  ];
+  return (
+    <div className="w-full max-w-[400px] rounded-[14px] border border-white/10 bg-white/[0.04] p-5 shadow-2xl backdrop-blur-sm">
+      <div className="mb-4 flex items-center gap-3">
+        <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#9a1d21]/80">
+          <ScanText className="h-[18px] w-[18px] text-white" strokeWidth={1.6} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13.5px] text-[#f6eeec]">facture_decembre.pdf</div>
+          <div className="text-[11.5px] font-light text-[#b9a8a6]">{t("Facture · 2 pages · 2 crédits")}</div>
+        </div>
+        <span className="rounded-full bg-[#3d8b5a]/20 px-2.5 py-0.5 text-[11px] text-[#9fd8b2]">{t("Extrait")}</span>
+      </div>
+      <div className="divide-y divide-white/[0.07] rounded-lg border border-white/[0.07]">
+        {rows.map(([k, v, dot]) => (
+          <div key={k} className="flex items-center justify-between gap-4 px-3.5 py-2 text-[13px]">
+            <span className="font-light text-[#b9a8a6]">{k}</span>
+            <span className="flex items-center gap-2 text-[#f6eeec]">
+              {v}
+              <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-2 text-[11.5px] font-light text-[#b9a8a6]">
+        <span className="h-1.5 w-1.5 rounded-full bg-star" /> {t("1 champ à vérifier avant validation")}
+      </div>
+    </div>
+  );
+}
+
+const POINTS = [
+  { icon: Sparkles, text: tk("Vous choisissez les champs, l'IA les extrait") },
+  { icon: FileCheck2, text: tk("Contrôles automatiques : totaux, soldes, formats") },
+  { icon: ShieldCheck, text: tk("Vos documents restent privés à votre espace") },
+];
+
+function Shell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-full lg:grid-cols-[1fr_1fr]">
+      <div className="relative flex flex-col px-6 py-8 md:px-14">
+        <div className="flex items-center justify-between gap-4">
+          <Link to="/">
+            <Logo />
+          </Link>
+          <LangSwitch />
+        </div>
+        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
+          <LogoMark size={34} className="mb-6" />
+          <h1 className="text-[40px] font-light leading-tight tracking-tight">{title}</h1>
+          <p className="mb-9 mt-2 font-light text-muted">{subtitle}</p>
+          {children}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-light text-muted">
+          <span>© {new Date().getFullYear()} Sahaza Group</span>
+          <a href="https://www.sahaza-group.com/" target="_blank" rel="noreferrer" className="hover:text-brand">sahaza-group.com</a>
+        </div>
+      </div>
+      <div className="relative hidden overflow-hidden bg-[#1b1012] lg:block">
+        <HexPattern />
+        <div className="absolute -right-32 -top-32 h-[520px] w-[520px] rounded-full bg-[#9a1d21] opacity-45 blur-3xl" />
+        <div className="absolute -bottom-40 -left-24 h-[420px] w-[420px] rounded-full bg-[#e9a81f] opacity-[0.08] blur-3xl" />
+        <div className="relative flex h-full flex-col justify-center gap-10 px-14 py-16 xl:px-20">
+          <div>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#e7b4b1]">{t("OCR intelligente")}</div>
+            <p className="mt-4 max-w-[480px] font-title text-[40px] font-light leading-[1.12] text-[#f6eeec]">
+              {rich(t("Vos documents deviennent des données <em>fiables</em>, en quelques secondes."), { em: (c) => <em className="text-[#e7b4b1]">{c}</em> })}
+            </p>
+          </div>
+          <ExtractionPreview />
+          <ul className="space-y-3">
+            {POINTS.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3 text-[14.5px] font-light text-[#d9cbc8]">
+                <Icon className="h-4 w-4 shrink-0 text-[#e7b4b1]" strokeWidth={1.6} />
+                {t(text)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Champ avec icône à gauche ; affichage du mot de passe pour type="password". */
+function Field({ label, icon: Icon, hint, ...props }: { label: ReactNode; icon: typeof Mail; hint?: string } & InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  const isPwd = props.type === "password";
+  return (
+    <div>
+      <label className="label" htmlFor={props.id}>{label}</label>
+      <div className="relative">
+        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" strokeWidth={1.6} />
+        <input {...props} type={isPwd && show ? "text" : props.type} className="input h-11 pl-10 pr-10" />
+        {isPwd && (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => setShow(!show)}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
+            aria-label={show ? t("Masquer le mot de passe") : t("Afficher le mot de passe")}
+          >
+            {show ? <EyeOff className="h-4 w-4" strokeWidth={1.6} /> : <Eye className="h-4 w-4" strokeWidth={1.6} />}
+          </button>
+        )}
+      </div>
+      {hint && <p className="mt-1 text-xs font-light text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+
+/** Retour après connexion : uniquement une page interne de l'application (jamais un autre site). */
+function safeRedirect(from: string | undefined): string {
+  if (!from || !from.startsWith("/app") || /[\\\s]|\/\/|%2f|%5c/i.test(from)) return "/app";
+  return from;
+}
+
+export function Login() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await login(email, password);
+      navigate(safeRedirect((location.state as { from?: string })?.from), { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell title={t("Bon retour")} subtitle={t("Connectez-vous à votre espace SAH-IA OCR.")}>
+      <form onSubmit={submit} className="space-y-4">
+        {error && <Alert tone="error">{error}</Alert>}
+        <Field id="email" label={t("E-mail")} icon={Mail} type="email" autoComplete="email" placeholder={t("vous@entreprise.com")} required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Field id="password" label={t("Mot de passe")} icon={Lock} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+          {busy && <Spinner />} {t("Se connecter")}
+        </button>
+      </form>
+      <p className="mt-8 border-t border-line pt-6 text-center text-sm font-light text-muted">
+        {t("Pas encore de compte ?")} <Link to="/register" className="link">{t("Créer un compte gratuit")}</Link>
+      </p>
+    </Shell>
+  );
+}
+
+export function Register() {
+  const { register } = useAuth();
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ full_name: "", company: "", email: "", password: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await register(form);
+      navigate("/app", { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell title={t("Créer un compte")} subtitle={t("50 crédits offerts chaque mois, sans carte bancaire.")}>
+      <form onSubmit={submit} className="space-y-4">
+        {error && <Alert tone="error">{error}</Alert>}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="full_name" label={t("Nom complet")} icon={User} autoComplete="name" required value={form.full_name} onChange={set("full_name")} />
+          <Field id="company" label={<>{t("Entreprise")} <span className="font-light text-muted">{t("(optionnel)")}</span></>} icon={Building2} autoComplete="organization" value={form.company} onChange={set("company")} />
+        </div>
+        <Field id="email" label={t("E-mail professionnel")} icon={Mail} type="email" autoComplete="email" placeholder={t("vous@entreprise.com")} required value={form.email} onChange={set("email")} />
+        <Field id="password" label={t("Mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={form.password} onChange={set("password")} hint={t("8 caractères minimum.")} />
+        <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+          {busy && <Spinner />} {t("Créer mon compte")}
+        </button>
+      </form>
+      <p className="mt-8 border-t border-line pt-6 text-center text-sm font-light text-muted">
+        {t("Déjà inscrit ?")} <Link to="/login" className="link">{t("Se connecter")}</Link>
+      </p>
+    </Shell>
+  );
+}

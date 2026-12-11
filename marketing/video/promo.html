@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>SAH-IA OCR — vidéo promotionnelle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,300&display=block" rel="stylesheet" />
+<style>
+  :root {
+    --brand: #9a1d21; --brand7: #74161a; --rose: #e7b4b1; --flare: #c42d27; --star: #e9a81f;
+    --ink: #1b1012; --inksoft: #3c2c2e; --muted: #6a585a; --line: #ece2de; --surface: #f6eeec; --paper: #fffdfc;
+    --ok: #2f8a57; --cream: #f6eeec; --dim: #6a585a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #faf5f3; }
+  body { font-family: Barlow, sans-serif; font-weight: 300; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .serif { font-family: Fraunces, serif; font-weight: 300; letter-spacing: -0.015em; }
+  em { font-style: italic; }
+
+  .scene { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+  .stage { position: absolute; inset: 0; transform-origin: 50% 55%; }
+  .dark { background: var(--ink); color: var(--cream); }
+  .light { background: #faf5f3; color: var(--ink); }
+  .glow { position: absolute; border-radius: 50%; filter: blur(90px); pointer-events: none; }
+  .hex { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .07; }
+  .light .hex { opacity: .05; }
+
+  .brandbar { position: absolute; left: 110px; top: 66px; height: 36px; }
+  .eyebrow { font-weight: 600; font-size: 21px; letter-spacing: .2em; text-transform: uppercase; color: var(--rose); }
+  .light .eyebrow { color: var(--brand); }
+  .h1 { font-size: 104px; line-height: 1.04; }
+  .h2 { font-size: 78px; line-height: 1.06; }
+  .lead { font-size: 31px; line-height: 1.45; color: var(--dim); }
+  .light .lead { color: var(--muted); }
+  .rose { color: var(--brand); } .bord { color: var(--brand); }
+  .abs { position: absolute; }
+
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 80px -30px rgba(27,16,18,.25); }
+  .dcard { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 80px -30px rgba(27,16,18,.25); }
+  .pill { display: inline-flex; align-items: center; gap: 12px; padding: 13px 24px; border-radius: 999px; font-size: 25px; font-weight: 400; }
+  .ic { display: inline-block; width: 1em; height: 1em; vertical-align: -0.14em; }
+  .ic svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+
+  /* Faux document papier */
+  .paper { background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 30px 70px -24px rgba(27,16,18,.32); color: #2b2224; overflow: hidden; }
+  .ln { height: 12px; border-radius: 6px; background: #e9e1de; margin: 13px 0; }
+  .ln.d { background: #cbbfbc; }
+
+  /* Scène 1 : documents */
+  .doc { position: absolute; width: 330px; height: 430px; padding: 34px 30px; }
+  .doc h4 { font-family: Barlow; font-weight: 600; font-size: 21px; letter-spacing: .16em; color: var(--brand); margin-bottom: 22px; }
+  .tag { display: inline-flex; align-items: center; gap: 14px; font-size: 40px; padding: 14px 30px; border-radius: 999px; border: 1px solid var(--line); background: #fff; box-shadow: 0 10px 30px -16px rgba(27,16,18,.3); }
+
+  /* Fenêtre d'application */
+  .win { position: absolute; overflow: hidden; }
+  .win .bar { height: 58px; display: flex; align-items: center; gap: 10px; padding: 0 24px; border-bottom: 1px solid var(--line); background: #fbf7f6; }
+  .win .bar i.d { width: 14px; height: 14px; border-radius: 50%; background: #e4d8d5; display: inline-block; }
+  .win .bar span { margin-left: 18px; font-size: 20px; color: var(--muted); font-weight: 400; }
+  .field { display: flex; align-items: center; gap: 18px; padding: 16px 22px; border: 1px solid var(--line); border-radius: 12px; font-size: 25px; background: #fff; margin-bottom: 12px; }
+  .chk { width: 30px; height: 30px; border-radius: 8px; border: 2px solid #d9cbc8; display: grid; place-items: center; color: #fff; font-size: 20px; transition: none; }
+  .on .chk, .chk.on { background: var(--brand); border-color: var(--brand); }
+  .chip { display: inline-flex; padding: 10px 20px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 21px; font-weight: 400; color: var(--inksoft); margin: 0 10px 12px 0; }
+  .chip.new { background: transparent; border: 2px dashed var(--brand); color: var(--brand); }
+
+  /* Résultats d'extraction */
+  .row { display: grid; grid-template-columns: 190px 1fr 150px; align-items: center; gap: 18px; padding: 17px 26px; border-top: 1px solid var(--line); font-size: 24px; }
+  .row .k { color: var(--dim); }
+  .row .v { color: var(--ink); font-weight: 400; }
+  .conf { display: flex; align-items: center; gap: 10px; font-size: 19px; color: var(--dim); }
+  .conf .track { flex: 1; height: 7px; border-radius: 4px; background: #f0e6e3; overflow: hidden; }
+  .conf .fill { height: 100%; border-radius: 4px; }
+
+  .check { display: flex; align-items: center; gap: 20px; padding: 21px 28px; border-top: 1px solid var(--line); font-size: 26px; }
+  .check:first-of-type { border-top: 0; }
+  .st { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 25px; flex: none; }
+  .st.ok { background: rgba(47,138,87,.12); color: var(--ok); }
+  .st.warn { background: rgba(233,168,31,.18); color: #b07b06; }
+
+  table.data { width: 100%; border-collapse: collapse; font-size: 23px; }
+  table.data th { text-align: left; font-weight: 500; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); padding: 20px 22px; border-bottom: 1px solid var(--line); }
+  table.data td { padding: 19px 22px; border-bottom: 1px solid #f3ebe8; color: var(--ink); white-space: nowrap; }
+  table.data td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data th.n { text-align: right; }
+  .badge { display: inline-flex; padding: 6px 14px; border-radius: 999px; font-size: 18px; font-weight: 500; }
+  .exp { display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px; border-radius: 12px; font-size: 24px; font-weight: 500; background: var(--brand); color: #fff; box-shadow: 0 16px 40px -12px rgba(154,29,33,.8); }
+
+  .benefit { position: absolute; top: 430px; width: 392px; height: 430px; padding: 44px 38px; }
+  .benefit .icon { width: 84px; height: 84px; border-radius: 22px; display: grid; place-items: center; font-size: 42px; background: rgba(154,29,33,.09); color: var(--brand); margin-bottom: 36px; }
+  .benefit h3 { font-family: Fraunces; font-weight: 300; font-size: 44px; line-height: 1.1; margin-bottom: 18px; color: var(--ink); }
+  .benefit p { font-size: 25px; line-height: 1.45; color: var(--dim); }
+
+  .step { position: absolute; top: 470px; width: 262px; height: 330px; padding: 34px 28px; text-align: left; }
+  .step .num { width: 70px; height: 70px; border-radius: 50%; border: 2px solid #dccfcb; display: grid; place-items: center; font-family: Fraunces; font-size: 34px; color: var(--muted); margin-bottom: 30px; background: #fff; }
+  .step.on .num { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 12px 30px -8px rgba(154,29,33,.7); }
+  .step h3 { font-family: Fraunces; font-weight: 400; font-size: 36px; line-height: 1.1; margin-bottom: 12px; }
+  .step p { font-size: 22px; color: var(--muted); line-height: 1.4; }
+  .step .ic { position: absolute; right: 30px; top: 46px; font-size: 40px; color: #d8c9c5; }
+  .step.on .ic { color: var(--brand); }
+
+  #progress { position: absolute; left: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--brand), var(--flare)); z-index: 50; }
+  #fade { position: absolute; inset: 0; background: #faf5f3; opacity: 0; z-index: 60; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ 1. Le problème -->
+<section class="scene light" data-scene="s1_probleme">
+  <div class="glow" style="width:760px;height:760px;right:-200px;top:-260px;background:#e7b4b1;opacity:.38"></div>
+  <div class="glow" style="width:600px;height:600px;left:-240px;bottom:-300px;background:#f3d9a0;opacity:.3"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:250px;width:860px">
+      <div class="eyebrow" data-fx="up" data-at="0.2">Le quotidien de vos équipes</div>
+      <div class="h1 serif" style="margin-top:34px">
+        <div data-fx="up" data-at="@Chaque">Chaque jour,</div>
+        <div data-fx="up" data-at="@centaines-0.3">des centaines de lignes</div>
+        <div data-fx="up" data-at="@main-0.4"><em class="rose">ressaisies à la main.</em></div>
+      </div>
+      <div style="margin-top:60px;display:flex;gap:20px;flex-wrap:wrap">
+        <span class="tag" data-fx="pop" data-at="@lent"><span class="ic" data-icon="clock"></span> Lent</span>
+        <span class="tag" data-fx="pop" data-at="@coûteux"><span class="ic" data-icon="coins"></span> Coûteux</span>
+        <span class="tag" data-fx="pop" data-at="@erreur" style="border-color:rgba(196,45,39,.45);background:#fff3f2;color:#c42d27"><span class="ic" data-icon="alert"></span> Risqué</span>
+      </div>
+    </div>
+    <div class="abs" style="left:1060px;top:170px;width:760px;height:800px">
+      <div data-fx="fly" data-at="@Factures" data-rot="-8" style="position:absolute;left:0;top:90px">
+        <div class="doc paper"><h4>FACTURE</h4><div class="ln d" style="width:60%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:90%;margin-top:40px"></div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln d" style="width:45%;margin-left:55%;margin-top:40px"></div></div>
+      </div>
+      <div data-fx="fly" data-at="@relevés" data-rot="5" style="position:absolute;left:250px;top:0">
+        <div class="doc paper"><h4>RELEVÉ BANCAIRE</h4><div class="ln d" style="width:50%"></div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:75%"></div><div class="ln"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:65%"></div><div class="ln d" style="width:40%;margin-left:60%;margin-top:30px"></div></div>
+      </div>
+      <div data-fx="fly" data-at="@grands" data-rot="-3" style="position:absolute;left:110px;top:330px">
+        <div class="doc paper"><h4>GRAND LIVRE</h4><div class="ln d" style="width:70%"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:60%"></div></div>
+      </div>
+      <div data-fx="fly" data-at="@bulletins" data-rot="7" style="position:absolute;left:400px;top:300px">
+        <div class="doc paper" style="position:relative"><h4>BULLETIN DE PAIE</h4><div class="ln d" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="ln"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div>
+          <div data-fx="pop" data-at="@erreur+0.1" style="position:absolute;left:24px;right:24px;top:250px;padding:12px 16px;border:3px solid #c42d27;border-radius:10px;background:rgba(196,45,39,.08);color:#c42d27;font-weight:600;font-size:20px">Erreur de saisie : 1 284,00 € ≠ 1 248,00 €</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 2. Présentation -->
+<section class="scene light" data-scene="s2_marque">
+  <div class="glow" style="width:900px;height:900px;left:510px;top:-120px;background:#e7b4b1;opacity:.38"></div>
+  <div class="glow" style="width:500px;height:500px;left:-150px;bottom:-250px;background:#f3d9a0;opacity:.3"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <div class="abs" style="left:0;right:0;top:350px;text-align:center" data-fx="up" data-at="0.15" data-out="@Découvrez-0.5">
+      <div class="h1 serif">Et si vos documents devenaient<br />des données <em class="rose">fiables</em>,<br /><span style="font-size:76px">en quelques secondes ?</span></div>
+    </div>
+    <div class="abs" style="left:0;right:0;top:215px;text-align:center">
+      <div data-fx="pop" data-at="@Découvrez-0.1" style="display:inline-block"><img src="assets/logo-mark.svg" style="width:150px" /></div>
+      <div class="serif" data-fx="up" data-at="@Découvrez+0.5" style="font-size:190px;line-height:1;margin-top:34px;letter-spacing:-0.03em">SAH<span class="rose">-IA</span> OCR</div>
+      <div data-fx="up" data-at="@intelligente-0.4" style="margin-top:40px;font-size:40px;color:var(--dim)">L'OCR <em class="serif rose" style="font-size:46px">intelligente</em></div>
+      <div data-fx="up" data-at="@signée-0.1" style="margin-top:46px;display:flex;justify-content:center;align-items:center;gap:26px;font-size:28px;color:var(--dim)">
+        signée <img src="assets/logo-sahaza.svg" style="height:52px" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 3. L'application -->
+<section class="scene light" data-scene="s3_application">
+  <div class="glow" style="width:700px;height:700px;right:-260px;top:-300px;background:#e7b4b1;opacity:.35"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:260px;width:640px">
+      <div class="eyebrow" data-fx="up" data-at="0">01 · L'application</div>
+      <div class="h2 serif" style="margin-top:30px">
+        <div data-fx="up" data-at="@déposez-0.2">Déposez.</div>
+        <div data-fx="up" data-at="@choisissez-0.2">Choisissez<span class="bord">.</span></div>
+        <div data-fx="up" data-at="@Neuf-0.2"><em class="bord">C'est prêt.</em></div>
+      </div>
+      <p class="lead" style="margin-top:40px" data-fx="up" data-at="@Neuf+0.3">PDF natifs ou scans, factures ou relevés : vous décidez des champs, SAH-IA OCR s'occupe du reste.</p>
+    </div>
+
+    <div class="win card" style="left:830px;top:170px;width:970px;height:780px" data-fx="right" data-at="0.2">
+      <div class="bar"><i class="d"></i><i class="d"></i><i class="d"></i><span>SAH-IA OCR — Importer des documents</span></div>
+      <div style="padding:30px 36px">
+        <div style="border:2px dashed #e0cfcb;border-radius:16px;height:180px;display:flex;align-items:center;justify-content:center;gap:28px;background:#fdf9f8;position:relative">
+          <span class="ic bord" data-icon="upload" style="font-size:44px"></span>
+          <span style="font-size:26px;color:var(--muted)">Déposez vos PDF ou scans ici</span>
+          <div data-fx="drop" data-at="@déposez+0.1" style="position:absolute;left:40px;right:40px;bottom:-34px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 22px;display:flex;align-items:center;gap:18px;box-shadow:0 18px 40px -18px rgba(27,16,18,.35)">
+            <span class="ic bord" data-icon="file" style="font-size:34px"></span>
+            <div style="flex:1"><div style="font-size:23px;font-weight:500">facture_decembre.pdf</div>
+              <div style="height:7px;border-radius:4px;background:#f0e6e3;margin-top:10px;overflow:hidden"><div data-fx="draw" data-at="@déposez+0.5" data-dur="1.4" style="height:100%;width:100%;background:var(--brand)"></div></div></div>
+            <span style="font-size:20px;color:var(--muted)">2 pages</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:30px;margin-top:66px">
+          <div style="flex:1">
+            <div style="font-size:19px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--muted);margin-bottom:16px" data-fx="fade" data-at="@choisissez">Champs à extraire</div>
+            <div class="field" data-fx="left" data-at="@fournisseur" data-on="@fournisseur+0.3"><span class="chk">✓</span> Fournisseur</div>
+            <div class="field" data-fx="left" data-at="@date" data-on="@date+0.3"><span class="chk">✓</span> Date de facture</div>
+            <div class="field" data-fx="left" data-at="@montant" data-on="@montant+0.3"><span class="chk">✓</span> Montant TTC</div>
+            <div class="field" data-fx="left" data-at="@lignes" data-on="@lignes+0.3"><span class="chk">✓</span> Lignes de tableau</div>
+          </div>
+          <div style="width:380px">
+            <div style="font-size:19px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--muted);margin-bottom:16px" data-fx="fade" data-at="@Neuf">9 modèles prêts</div>
+            <span class="chip" data-fx="pop" data-at="@Neuf+0.00">Facture</span><span class="chip" data-fx="pop" data-at="@Neuf+0.12">Reçu</span><span class="chip" data-fx="pop" data-at="@Neuf+0.24">Relevé bancaire</span><span class="chip" data-fx="pop" data-at="@Neuf+0.36">Grand livre</span><span class="chip" data-fx="pop" data-at="@Neuf+0.48">Bon de commande</span><span class="chip" data-fx="pop" data-at="@Neuf+0.60">Bulletin de paie</span><span class="chip" data-fx="pop" data-at="@Neuf+0.72">Pièce d'identité</span><span class="chip" data-fx="pop" data-at="@Neuf+0.84">Contrat</span><span class="chip" data-fx="pop" data-at="@Neuf+0.96">Générique</span>
+            <span class="chip new" data-fx="pop" data-at="@créer">+ Votre modèle</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 4. Le rôle de l'IA -->
+<section class="scene light" data-scene="s4_ia">
+  <div class="glow" style="width:800px;height:800px;left:-200px;top:100px;background:#e7b4b1;opacity:.38"></div>
+  <div class="glow" style="width:600px;height:600px;right:-100px;top:-250px;background:#e7b4b1;opacity:.28"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:150px">
+      <div class="eyebrow" data-fx="up" data-at="0">02 · Le rôle de l'IA</div>
+      <div class="h2 serif" style="margin-top:20px;font-size:68px" data-fx="up" data-at="@l'intelligence">L'IA lit, comprend <em class="rose">et extrait.</em></div>
+    </div>
+    <!-- Document scanné -->
+    <div class="abs paper" style="left:140px;top:360px;width:500px;height:640px;padding:42px 40px" data-fx="up" data-at="@Elle-0.3">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div><div style="font-weight:600;font-size:22px">Atelier Rano SARL</div><div class="ln" style="width:160px;margin:10px 0 0"></div></div>
+        <div style="font-family:Fraunces;font-size:34px;color:var(--brand)">FACTURE</div>
+      </div>
+      <div style="margin-top:30px;font-size:17px;color:#7d6c6e">N° FA-2026-0412 · 03/12/2026</div>
+      <div class="ln" style="width:70%;margin-top:30px"></div><div class="ln" style="width:55%"></div>
+      <div style="margin-top:34px;border-top:2px solid #e9e1de;padding-top:8px">
+        <div class="ln d" style="width:100%"></div><div class="ln"></div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln"></div>
+      </div>
+      <div style="margin-top:34px;margin-left:45%;font-size:17px;color:#7d6c6e;line-height:2">Total HT · TVA 20 %<br /><b style="color:#2b2224;font-size:21px">Total TTC 1 248,00 €</b></div>
+      <div id="scan" style="position:absolute;left:-10px;right:-10px;height:4px;background:#c42d27;box-shadow:0 0 26px 8px rgba(196,45,39,.35);opacity:0"></div>
+    </div>
+    <!-- Ce que fait l'IA -->
+    <div class="abs" style="left:690px;top:380px;width:400px;display:flex;flex-direction:column;gap:22px">
+      <span class="pill" style="background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px -16px rgba(27,16,18,.3)" data-fx="left" data-at="@natif-0.2"><span class="ic rose" data-icon="file"></span> Texte natif</span>
+      <span class="pill" style="background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px -16px rgba(27,16,18,.3)" data-fx="left" data-at="@scanné-0.2"><span class="ic rose" data-icon="scan"></span> Scan · vision IA</span>
+      <span class="pill" style="background:#fff;border:1px solid var(--line);box-shadow:0 10px 30px -16px rgba(27,16,18,.3)" data-fx="left" data-at="@comprend"><span class="ic rose" data-icon="layout"></span> Mise en page comprise</span>
+      <span class="pill" style="background:var(--brand);border:1px solid var(--brand);color:#fff" data-fx="pop" data-at="@reconnaît+0.2"><span class="ic" style="color:#f5c76a" data-icon="sparkles"></span> Type détecté : Facture</span>
+    </div>
+    <!-- Résultat -->
+    <div class="abs dcard" style="left:1120px;top:360px;width:690px;padding-bottom:10px" data-fx="right" data-at="@extrait-0.5">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:26px 26px 20px">
+        <div style="font-family:Fraunces;font-size:34px">Données extraites</div>
+        <div style="font-size:18px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--rose)" data-fx="pop" data-at="@score">Confiance</div>
+      </div>
+      <div class="row" data-fx="left" data-at="@extrait+0.0"><span class="k">Fournisseur</span><span class="v">Atelier Rano SARL</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@score" style="display:block;width:98%;background:#4fb07a"></span></span>98</span></div>
+      <div class="row" data-fx="left" data-at="@extrait+0.25"><span class="k">N° facture</span><span class="v">FA-2026-0412</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@score+0.1" style="display:block;width:97%;background:#4fb07a"></span></span>97</span></div>
+      <div class="row" data-fx="left" data-at="@extrait+0.5"><span class="k">Date</span><span class="v">03/12/2026</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@score+0.2" style="display:block;width:99%;background:#4fb07a"></span></span>99</span></div>
+      <div class="row" data-fx="left" data-at="@chaque#2-0.1"><span class="k">Total HT</span><span class="v">1 040,00 €</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@score+0.3" style="display:block;width:95%;background:#4fb07a"></span></span>95</span></div>
+      <div class="row" data-fx="left" data-at="@chaque#2+0.15"><span class="k">TVA</span><span class="v">208,00 €</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@score+0.4" style="display:block;width:94%;background:#4fb07a"></span></span>94</span></div>
+      <div class="row" data-fx="left" data-at="@valeur"><span class="k">Total TTC</span><span class="v">1 248,00 €</span><span class="conf"><span class="track"><span class="fill" data-fx="draw" data-at="@confiance" style="display:block;width:71%;background:#e9a81f"></span></span>71</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 5. Contrôle & validation -->
+<section class="scene light" data-scene="s5_controle">
+  <div class="glow" style="width:700px;height:700px;left:-300px;bottom:-300px;background:#e7b4b1;opacity:.35"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:170px">
+      <div class="eyebrow" data-fx="up" data-at="0">03 · Contrôle &amp; validation</div>
+      <div class="h2 serif" style="margin-top:20px;font-size:72px"><span data-fx="up" data-at="@vérifie-0.3" style="display:inline-block">L'IA vérifie.</span> <span data-fx="up" data-at="@corrigez-0.2" style="display:inline-block"><em class="bord">Vous validez.</em></span></div>
+    </div>
+    <div class="abs card" style="left:120px;top:400px;width:800px" data-fx="up" data-at="@vérifie+0.2">
+      <div style="padding:26px 28px 12px;font-size:19px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--muted)">Contrôles automatiques</div>
+      <div class="check" data-fx="left" data-at="@Totaux"><span class="st ok">✓</span> Total TTC = Total HT + TVA</div>
+      <div class="check" data-fx="left" data-at="@soldes"><span class="st ok">✓</span> Solde final = solde initial + mouvements</div>
+      <div class="check" data-fx="left" data-at="@formats"><span class="st ok">✓</span> Dates au bon format</div>
+      <div class="check" data-fx="left" data-at="@douteux-0.1" style="background:rgba(233,168,31,.08)"><span class="st warn"><span class="ic" data-icon="alert"></span></span> Total TTC · confiance 71 % <span class="badge" style="margin-left:auto;background:rgba(233,168,31,.2);color:#9a6a00">À vérifier</span></div>
+    </div>
+    <div class="abs card" style="left:990px;top:330px;width:810px;height:640px;overflow:hidden" data-fx="right" data-at="@Tout-0.2">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:24px 30px;border-bottom:1px solid var(--line)">
+        <div style="font-size:24px;font-weight:500">facture_decembre.pdf</div>
+        <div style="position:relative;width:170px;height:40px">
+          <span class="badge abs" style="right:0;background:rgba(233,168,31,.2);color:#9a6a00" data-out="@validez">À vérifier</span>
+          <span class="badge abs" style="right:0;background:rgba(47,138,87,.14);color:var(--ok)" data-fx="pop" data-at="@clic">✓ Validé</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:28px;padding:28px 30px">
+        <div class="paper" style="width:290px;height:420px;padding:26px 22px;box-shadow:0 10px 30px -12px rgba(0,0,0,.3);border:1px solid var(--line);position:relative">
+          <div style="font-family:Fraunces;font-size:24px;color:var(--brand)">FACTURE</div>
+          <div class="ln d" style="width:60%"></div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln" style="margin-top:30px"></div><div class="ln"></div><div class="ln" style="width:70%"></div>
+          <div style="margin-top:40px;margin-left:30%;font-size:15px;font-weight:600">Total TTC 1 248,00 €</div>
+          <div data-fx="pop" data-at="@source-0.2" style="position:absolute;left:66px;right:10px;top:254px;height:40px;border:3px solid var(--star);border-radius:8px;background:rgba(233,168,31,.12)"></div>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:18px;color:var(--muted);margin-bottom:8px">Fournisseur</div>
+          <div class="field" style="margin-bottom:20px">Atelier Rano SARL <span class="dot" style="margin-left:auto;background:#4fb07a"></span></div>
+          <div style="font-size:18px;color:var(--muted);margin-bottom:8px">Date</div>
+          <div class="field" style="margin-bottom:20px">03/12/2026 <span class="dot" style="margin-left:auto;background:#4fb07a"></span></div>
+          <div style="font-size:18px;color:var(--muted);margin-bottom:8px">Total TTC</div>
+          <div class="field" style="position:relative;border:2px solid var(--star)" id="ttc">
+            <span data-out="@corrigez+0.1">1 284,00 €</span>
+            <span class="abs" style="left:22px" data-fx="type" data-at="@corrigez+0.2" data-dur="0.9">1 248,00 €</span>
+            <span class="dot" style="margin-left:auto;background:var(--star)" data-out="@besoin+0.4"></span>
+            <span class="dot abs" style="right:22px;background:#4fb07a" data-fx="pop" data-at="@besoin+0.4"></span>
+          </div>
+          <div class="abs" data-fx="press" data-at="@validez" style="left:348px;right:30px;bottom:30px;height:70px;border-radius:14px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:26px;font-weight:500;box-shadow:0 18px 40px -14px rgba(154,29,33,.8)">Valider l'extraction</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 6. Données & exports -->
+<section class="scene light" data-scene="s6_donnees">
+  <div class="glow" style="width:900px;height:900px;right:-300px;bottom:-400px;background:#e7b4b1;opacity:.38"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:170px">
+      <div class="eyebrow" data-fx="up" data-at="0">04 · Données &amp; exports</div>
+      <div class="h2 serif" style="margin-top:20px;font-size:72px" data-fx="up" data-at="0.2">Un tableau clair, <em class="rose">prêt à exporter.</em></div>
+    </div>
+    <div class="abs" style="right:120px;top:300px;display:flex;gap:18px">
+      <span class="exp" data-fx="pop" data-at="@Excel"><span class="ic" data-icon="download"></span> Excel</span>
+      <span class="exp" data-fx="pop" data-at="@CSV" style="background:#74161a">CSV</span>
+      <span class="exp" data-fx="pop" data-at="@jizone" style="background:#3c2c2e">JSON</span>
+    </div>
+    <div class="abs dcard" style="left:120px;right:120px;top:400px;padding:10px 10px 4px" data-fx="up" data-at="@rangées-0.4">
+      <table class="data">
+        <thead><tr><th>Document</th><th>Fournisseur</th><th>N°</th><th>Date</th><th class="n">Total HT</th><th class="n">TVA</th><th class="n">Total TTC</th><th>Statut</th></tr></thead>
+        <tbody>
+          <tr data-fx="left" data-at="@rangées+0.0"><td>facture_decembre.pdf</td><td>Atelier Rano SARL</td><td>FA-2026-0412</td><td>03/12/2026</td><td class="n">1 040,00 €</td><td class="n">208,00 €</td><td class="n">1 248,00 €</td><td><span class="badge" style="background:rgba(47,138,87,.12);color:#2f8a57">Validé</span></td></tr>
+          <tr data-fx="left" data-at="@rangées+0.15"><td>facture_0398.pdf</td><td>Imprimerie Vonjy</td><td>IV-11873</td><td>01/12/2026</td><td class="n">420,00 €</td><td class="n">84,00 €</td><td class="n">504,00 €</td><td><span class="badge" style="background:rgba(47,138,87,.12);color:#2f8a57">Validé</span></td></tr>
+          <tr data-fx="left" data-at="@rangées+0.3"><td>scan_achat_12.jpg</td><td>Quincaillerie Fanilo</td><td>QF-2207</td><td>28/11/2026</td><td class="n">96,50 €</td><td class="n">19,30 €</td><td class="n">115,80 €</td><td><span class="badge" style="background:rgba(47,138,87,.12);color:#2f8a57">Validé</span></td></tr>
+          <tr data-fx="left" data-at="@rangées+0.45"><td>facture_transport.pdf</td><td>Trans Mada Express</td><td>TME-5521</td><td>27/11/2026</td><td class="n">310,00 €</td><td class="n">62,00 €</td><td class="n">372,00 €</td><td><span class="badge" style="background:rgba(233,168,31,.2);color:#9a6a00">À vérifier</span></td></tr>
+          <tr data-fx="left" data-at="@rangées+0.6"><td>fournitures_nov.pdf</td><td>Bureau Plus</td><td>BP-90412</td><td>25/11/2026</td><td class="n">158,00 €</td><td class="n">31,60 €</td><td class="n">189,60 €</td><td><span class="badge" style="background:rgba(47,138,87,.12);color:#2f8a57">Validé</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="abs" style="left:120px;top:900px;font-size:30px;color:var(--dim);display:flex;align-items:center;gap:16px" data-fx="up" data-at="@outils-0.3">
+      <span class="rose" style="font-size:36px">→</span> vers vos outils de gestion, comptabilité et reporting
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 7. Bénéfices -->
+<section class="scene light" data-scene="s7_benefices">
+  <div class="glow" style="width:1000px;height:700px;left:460px;top:-380px;background:#e7b4b1;opacity:.38"></div>
+  <div class="glow" style="width:500px;height:500px;right:-100px;bottom:-250px;background:#f3d9a0;opacity:.3"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:170px">
+      <div class="eyebrow" data-fx="up" data-at="0">05 · Vos bénéfices</div>
+      <div class="h2 serif" style="margin-top:20px;font-size:76px" data-fx="up" data-at="@résultat-0.1">Ce que <em class="rose">vous gagnez.</em></div>
+    </div>
+    <div class="benefit dcard" style="left:120px" data-fx="up" data-at="@heures-0.2">
+      <div class="icon"><span class="ic" data-icon="clock"></span></div>
+      <h3>Des heures gagnées</h3><p>Chaque semaine, sans ressaisie manuelle.</p>
+    </div>
+    <div class="benefit dcard" style="left:540px" data-fx="up" data-at="@erreurs-0.2">
+      <div class="icon"><span class="ic" data-icon="shield"></span></div>
+      <h3>Moins d'erreurs</h3><p>Totaux et soldes contrôlés avant validation.</p>
+    </div>
+    <div class="benefit dcard" style="left:960px" data-fx="up" data-at="@données-0.2">
+      <div class="icon"><span class="ic" data-icon="lock"></span></div>
+      <h3>Données privées</h3><p>Chaque client dans son propre espace isolé.</p>
+    </div>
+    <div class="benefit dcard" style="left:1380px;border-color:rgba(154,29,33,.3)" data-fx="up" data-at="@payez-0.3">
+      <div class="icon" style="background:rgba(233,168,31,.16);color:#b07b06"><span class="ic" data-icon="coins"></span></div>
+      <h3>Payez à l'usage</h3><p>Des crédits débités selon vos pages traitées.</p>
+      <div data-fx="pop" data-at="@cinquante" style="margin-top:26px;display:inline-block;padding:12px 22px;border-radius:12px;background:var(--brand);color:#fff;font-size:24px;font-weight:500">50 crédits offerts / mois</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 8. Résumé -->
+<section class="scene light" data-scene="s8_resume">
+  <div class="glow" style="width:800px;height:800px;right:-300px;top:-400px;background:#e7b4b1;opacity:.35"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <img class="brandbar" src="assets/logo-sahaza.svg" />
+    <div class="abs" style="left:120px;top:170px;right:120px">
+      <div class="eyebrow" data-fx="up" data-at="0">En résumé</div>
+      <div class="h2 serif" style="margin-top:20px;font-size:80px;position:relative;height:100px">
+        <span class="abs" style="left:0;white-space:nowrap" data-fx="up" data-at="0.1" data-out="@Six#2-0.3">De l'import à l'export.</span>
+        <span class="abs" style="left:0;white-space:nowrap" data-fx="up" data-at="@Six#2-0.1">6 étapes. <em class="bord" data-fx="fade" data-at="@Quelques-0.1">Quelques secondes.</em></span>
+      </div>
+    </div>
+    <div class="abs" style="left:150px;right:150px;top:505px;height:3px;background:#eadfdb"></div>
+    <div class="abs" data-fx="draw" data-at="@un" data-dur-to="@Six" style="left:150px;right:150px;top:505px;height:3px;background:var(--brand)"></div>
+    <div class="step card" style="left:120px" data-fx="up" data-at="@un-0.15" data-on="@un"><div class="num">1</div><span class="ic" data-icon="upload"></span><h3>Importer</h3><p>PDF natifs ou documents scannés</p></div>
+    <div class="step card" style="left:400px" data-fx="up" data-at="@Deux-0.15" data-on="@Deux"><div class="num">2</div><span class="ic" data-icon="list"></span><h3>Choisir les champs</h3><p>Modèle prêt ou sur mesure</p></div>
+    <div class="step card" style="left:680px" data-fx="up" data-at="@Trois-0.15" data-on="@Trois"><div class="num">3</div><span class="ic" data-icon="sparkles"></span><h3>L'IA extrait</h3><p>Texte et vision, score de confiance</p></div>
+    <div class="step card" style="left:960px" data-fx="up" data-at="@Quatre-0.15" data-on="@Quatre"><div class="num">4</div><span class="ic" data-icon="shield"></span><h3>L'IA vérifie</h3><p>Totaux, soldes et formats</p></div>
+    <div class="step card" style="left:1240px" data-fx="up" data-at="@Cinq-0.15" data-on="@Cinq"><div class="num">5</div><span class="ic" data-icon="check"></span><h3>Vous validez</h3><p>Document source sous les yeux</p></div>
+    <div class="step card" style="left:1520px" data-fx="up" data-at="@Six-0.15" data-on="@Six"><div class="num">6</div><span class="ic" data-icon="download"></span><h3>Exporter</h3><p>Excel, CSV ou JSON</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ 9. Conclusion -->
+<section class="scene light" data-scene="s9_conclusion">
+  <div class="glow" style="width:1000px;height:1000px;left:460px;top:-300px;background:#e7b4b1;opacity:.38"></div>
+  <div class="glow" style="width:600px;height:600px;left:-200px;bottom:-300px;background:#f3d9a0;opacity:.3"></div>
+  <svg class="hex"><use href="#hexpat-fill-b" /></svg>
+  <div class="stage">
+    <div class="abs" style="left:0;right:0;top:120px;text-align:center">
+      <div data-fx="pop" data-at="0.05" style="display:inline-block"><img src="assets/logo-sahaza.svg" style="height:78px" /></div>
+      <div class="serif" data-fx="up" data-at="0.35" style="font-size:150px;line-height:1;margin-top:56px;letter-spacing:-0.03em">SAH<span class="rose">-IA</span> OCR</div>
+      <div class="serif" data-fx="up" data-at="@deviennent-0.5" style="font-size:52px;margin-top:34px;color:var(--ink)">Vos documents deviennent <em class="rose">des données.</em></div>
+      <div data-fx="up" data-at="@démonstration-0.3" style="margin-top:90px" class="eyebrow">Démonstration · informations</div>
+      <div data-fx="up" data-at="@contact-0.3" style="margin-top:26px;display:inline-flex;align-items:center;gap:26px;font-size:64px;font-weight:400;color:var(--ink);position:relative">
+        <span class="ic rose" data-icon="mail" style="font-size:58px"></span> contact@sahaza-group.com
+        <span data-fx="draw" data-at="@arobase" data-dur="1.6" class="abs" style="left:84px;right:0;bottom:-14px;height:3px;background:var(--brand)"></span>
+      </div>
+      <div data-fx="up" data-at="@point" style="margin-top:44px;font-size:30px;color:var(--dim);display:flex;justify-content:center;align-items:center;gap:14px"><span class="ic" data-icon="globe"></span> www.sahaza-group.com</div>
+    </div>
+  </div>
+</section>
+
+<div id="progress"></div>
+<div id="fade"></div>
+
+<!-- Motif d'hexagones partagé -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <pattern id="hexpat" width="84" height="146" patternUnits="userSpaceOnUse">
+      <path d="M42 0 78 21v42L42 84 6 63V21Z M42 146 78 125V105 M42 146 6 125V105 M42 84v21" fill="none" stroke="#e7b4b1" stroke-width="1.1" />
+    </pattern>
+    <pattern id="hexpat-b" width="84" height="146" patternUnits="userSpaceOnUse">
+      <path d="M42 0 78 21v42L42 84 6 63V21Z M42 146 78 125V105 M42 146 6 125V105 M42 84v21" fill="none" stroke="#9a1d21" stroke-width="1.1" />
+    </pattern>
+    <rect id="hexpat-fill" width="1920" height="1080" fill="url(#hexpat)" />
+    <rect id="hexpat-fill-b" width="1920" height="1080" fill="url(#hexpat-b)" />
+  </defs>
+</svg>
+
+<script>
+const ICONS = {
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  list: '<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
+  sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/>',
+  layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+};
+document.querySelectorAll("[data-icon]").forEach((el) => {
+  el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[el.dataset.icon] || ""}</svg>`;
+});
+
+// ---------------------------------------------------------------- moteur d'animation déterministe
+const TL = window.TIMELINE;                      // injecté par render.py
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+const easeBack = (p) => { const c = 1.6; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const norm = (s) => s.toLowerCase().replace(/[.,;:!?…«»"()]/g, "").trim();
+window.UNRESOLVED = [];
+
+function resolve(scene, spec) {
+  if (spec == null) return null;
+  spec = String(spec).trim();
+  const m = spec.match(/^@([^#+]+?)(?:#(\d+))?([+-]\d*\.?\d+)?$/);
+  if (!m) return parseFloat(spec);
+  const target = norm(m[1]), nth = parseInt(m[2] || "1", 10), off = parseFloat(m[3] || "0");
+  let count = 0;
+  for (const w of scene.words) {
+    if (norm(w.text) === target && ++count === nth) return scene.voice + w.start + off;
+  }
+  window.UNRESOLVED.push(`${scene.id}: ${spec}`);
+  return 0.5 + off;
+}
+
+const SCENES = TL.scenes.map((s) => {
+  const el = document.querySelector(`[data-scene="${s.id}"]`);
+  const items = [...el.querySelectorAll("[data-fx],[data-out],[data-on]")].map((n) => ({
+    n, fx: n.dataset.fx, at: resolve(s, n.dataset.at ?? 0), out: resolve(s, n.dataset.out),
+    on: resolve(s, n.dataset.on), rot: parseFloat(n.dataset.rot || "0"),
+    dur: n.dataset.durTo ? resolve(s, n.dataset.durTo) - resolve(s, n.dataset.at) : parseFloat(n.dataset.dur || (n.dataset.fx === "type" ? "0.9" : "0.65")),
+    full: n.dataset.fx === "type" ? n.textContent : null,
+  }));
+  return { ...s, el, stage: el.querySelector(".stage"), items };
+});
+
+function apply(it, local) {
+  const p = clamp((local - it.at) / it.dur), e = easeOut(p);
+  let op = 1, tf = "";
+  switch (it.fx) {
+    case "fade": op = e; break;
+    case "up": op = e; tf = `translateY(${(1 - e) * 46}px)`; break;
+    case "left": op = e; tf = `translateX(${(1 - e) * -50}px)`; break;
+    case "right": op = e; tf = `translateX(${(1 - e) * 80}px)`; break;
+    case "pop": op = clamp(p * 2.5); tf = `scale(${0.6 + 0.4 * easeBack(p)})`; break;
+    case "drop": op = clamp(p * 2); tf = `translateY(${(1 - easeBack(p)) * -120}px)`; break;
+    case "fly": { const b = easeBack(p); op = clamp(p * 2.2); tf = `translate(${(1 - b) * 380}px, ${(1 - b) * -160}px) rotate(${it.rot + (1 - b) * 22}deg)`; break; }
+    case "draw": it.n.style.clipPath = `inset(0 ${100 - 100 * easeOut(p)}% 0 0)`; break;
+    case "type": op = p > 0 ? 1 : 0; it.n.textContent = it.full.slice(0, Math.round(it.full.length * p)); break;
+    case "press": { const q = clamp((local - it.at) / 0.35); const k = Math.sin(Math.PI * q); tf = `scale(${1 - 0.05 * k})`; it.n.style.filter = `brightness(${1 + 0.25 * k})`; break; }
+  }
+  if (it.out != null) op *= 1 - clamp((local - it.out) / 0.4);
+  if (it.fx || it.out != null) { it.n.style.opacity = op; it.n.style.transform = tf; }
+  if (it.on != null) it.n.classList.toggle("on", local >= it.on);
+}
+
+window.render = function (t) {
+  for (const s of SCENES) {
+    const local = t - s.start, X = 0.45;
+    const vis = clamp((local + X) / (2 * X)) * clamp((s.end - t + X) / (2 * X));
+    const first = s === SCENES[0], last = s === SCENES[SCENES.length - 1];
+    const v = first && local < X ? Math.max(vis, clamp(local / 0.6)) : last && t > s.end - X ? 1 : vis;
+    s.el.style.opacity = v;
+    s.el.style.visibility = v > 0 ? "visible" : "hidden";
+    if (v <= 0) continue;
+    s.stage.style.transform = `scale(${1 + 0.03 * clamp(local / (s.end - s.start))})`;
+    for (const it of s.items) apply(it, local);
+    if (s.id === "s4_ia") {
+      const scan = document.getElementById("scan"), a = resolve(s, "@lit"), b = resolve(s, "@confiance") + 0.8;
+      const on = local > a && local < b;
+      scan.style.opacity = on ? 0.95 : 0;
+      if (on) { const ph = ((local - a) / 2.1) % 1; scan.style.top = `${20 + 600 * (ph < 0.5 ? ph * 2 : 2 - ph * 2)}px`; }
+    }
+  }
+  document.getElementById("progress").style.width = `${(100 * t) / TL.total}%`;
+  document.getElementById("fade").style.opacity = clamp((t - (TL.total - 0.9)) / 0.9);
+};
+window.render(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+backend/.env
+.env
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Fichiers des utilisateurs
+storage/
+
+# Divers
+.DS_Store
+Thumbs.db
+dev-admin.txt
+
+# Données réelles de test (contiennent des noms et montants de clients)
+samples/
+
+# Vidéo promotionnelle : rendus et fichiers générés (lourds, régénérables)
+marketing/video/*.mp4
+marketing/video/out/
+marketing/video/audio/
+
+# Outils locaux
+.claude/settings.local.json
+*.log

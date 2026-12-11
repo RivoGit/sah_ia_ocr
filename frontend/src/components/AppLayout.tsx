@@ -1,0 +1,124 @@
+import clsx from "clsx";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { CreditCard, FileStack, LayoutDashboard, LogOut, Menu, Moon, Shapes, ShieldCheck, Sun, Table2, X } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { fmtInt } from "@/lib/format";
+import { Logo } from "./Logo";
+import { LangSwitch } from "./LangSwitch";
+import { t, tk } from "@/lib/i18n";
+
+const NAV = [
+  { to: "/app", label: tk("Tableau de bord"), icon: LayoutDashboard, end: true },
+  { to: "/app/documents", label: tk("Documents"), icon: FileStack },
+  { to: "/app/data", label: tk("Données"), icon: Table2 },
+  { to: "/app/templates", label: tk("Modèles"), icon: Shapes },
+  { to: "/app/billing", label: tk("Crédits & abonnement"), icon: CreditCard },
+];
+
+function useTheme() {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+    try {
+      localStorage.setItem("sahia-theme", dark ? "dark" : "light");
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [dark]);
+  return [dark, setDark] as const;
+}
+
+export default function AppLayout() {
+  const { me, logout } = useAuth();
+  const [dark, setDark] = useTheme();
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+
+  const credits = me?.credits;
+  const initials = (me?.user.full_name || me?.user.email || "?")
+    .split(/[\s@.]+/)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase())
+    .join("");
+
+  const sidebar = (
+    <div className="flex h-full flex-col">
+      <Link to="/app" className="px-5 pb-6 pt-6">
+        <Logo />
+      </Link>
+      <nav className="flex-1 space-y-0.5 px-3">
+        {[...NAV, ...(me?.user.is_superadmin ? [{ to: "/app/admin", label: tk("Administration"), icon: ShieldCheck, end: false }] : [])].map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              clsx(
+                "flex items-center gap-3 rounded-sm px-3 py-2.5 text-[14.5px] transition",
+                isActive ? "bg-paper font-medium text-brand shadow-soft" : "text-ink-soft hover:bg-paper/60 hover:text-ink",
+              )
+            }
+          >
+            <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+            {t(label)}
+          </NavLink>
+        ))}
+      </nav>
+      {credits && (
+        <Link to="/app/billing" className="mx-3 mb-3 block rounded border border-line bg-paper p-4 transition hover:border-brand-300">
+          <div className="flex items-center justify-between text-xs text-muted">
+            <span>{t("Crédits disponibles")}</span>
+            <span className="badge bg-star/15 px-2 text-[11px] text-warn">{me?.plan.name}</span>
+          </div>
+          <div className="mt-1 font-title text-[28px] font-light text-ink">{fmtInt(Math.max(credits.available, 0))}</div>
+          {credits.held > 0 && <div className="text-xs text-muted">{t("{n} réservés en cours", { n: fmtInt(credits.held) })}</div>}
+        </Link>
+      )}
+      <div className="flex items-center justify-between border-t border-line px-5 pt-3 text-xs text-muted">
+        <span>{t("Langue")}</span>
+        <LangSwitch />
+      </div>
+      <div className="flex items-center gap-3 px-5 py-4">
+        <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-sm font-medium text-brand">{initials}</div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm text-ink">{me?.user.full_name || me?.workspace.name}</div>
+          <div className="truncate text-xs text-muted">{me?.user.email}</div>
+        </div>
+        <button className="btn-ghost p-2" onClick={() => setDark(!dark)} title={dark ? t("Mode clair") : t("Mode sombre")}>
+          {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
+        <button className="btn-ghost p-2" onClick={logout} title={t("Se déconnecter")}>
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-full">
+      <aside className="hidden w-[272px] shrink-0 border-r border-line bg-surface lg:block">{sidebar}</aside>
+      {open && (
+        <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="h-full w-[280px] bg-surface" onClick={(e) => e.stopPropagation()}>
+            {sidebar}
+          </aside>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
+          <Logo compact />
+          <button className="btn-ghost p-2" onClick={() => setOpen(!open)} aria-label={t("Menu")}>
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </header>
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-[1320px] px-4 py-8 md:px-8 md:py-10">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

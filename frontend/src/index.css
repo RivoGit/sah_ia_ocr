@@ -1,0 +1,125 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Jetons SAH-IA OCR — palette Sahaza Group */
+:root {
+  --brand: 154 29 33;
+  --brand-700: 116 22 26;
+  --brand-300: 231 180 177;
+  --brand-50: 251 242 241;
+  --flare: 196 45 39;
+  --star: 233 168 31;
+  --ink: 27 16 18;
+  --ink-soft: 60 44 46;
+  --muted: 106 88 90;
+  --line: 236 226 222;
+  --paper: 255 255 255;
+  --surface: 246 238 236;
+  --canvas: 251 248 247;
+  --ok: 46 125 82;
+  --warn: 190 118 10;
+  color-scheme: light;
+}
+
+.dark {
+  --brand: 214 82 78;
+  --brand-700: 154 29 33;
+  --brand-300: 120 52 54;
+  --brand-50: 52 28 31;
+  --flare: 230 92 84;
+  --star: 240 186 72;
+  --ink: 246 238 236;
+  --ink-soft: 226 214 212;
+  --muted: 185 168 166;
+  --line: 58 42 45;
+  --paper: 37 22 24;
+  --surface: 48 29 32;
+  --canvas: 27 16 18;
+  --ok: 108 190 140;
+  --warn: 236 176 70;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink-soft font-sans antialiased;
+    font-weight: 400;
+    font-size: 15.5px;
+    letter-spacing: 0.005em;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-title text-ink;
+    font-weight: 300;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    @apply bg-brand-300 text-ink;
+  }
+  :focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(var(--brand) / 0.3);
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium transition duration-200 ease-sahaza disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap;
+  }
+  .btn-primary {
+    @apply btn bg-brand-700 text-white hover:bg-brand shadow-soft dark:bg-brand dark:hover:bg-brand-700;
+  }
+  .btn-secondary {
+    @apply btn border border-line bg-paper text-ink hover:border-brand-300 hover:bg-surface;
+  }
+  .btn-ghost {
+    @apply btn text-ink-soft hover:bg-surface hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn border border-line bg-paper text-flare hover:bg-flare hover:text-white;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-[13px];
+  }
+  .input {
+    @apply w-full rounded-sm border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
+  }
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
+  }
+  .card {
+    @apply rounded border border-line bg-paper shadow-soft;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .eyebrow {
+    @apply text-[12px] font-semibold uppercase tracking-[0.14em] text-brand;
+  }
+  .link {
+    @apply text-brand underline-offset-4 hover:underline;
+  }
+}
+
+/* Barre de défilement discrète */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+
+/* Autoremplissage du navigateur : garder les couleurs du thème au lieu du bleu par défaut. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: rgb(var(--ink));
+  -webkit-box-shadow: 0 0 0 1000px rgb(var(--paper)) inset;
+  caret-color: rgb(var(--ink));
+  transition: background-color 9999s ease-out 0s;
+}

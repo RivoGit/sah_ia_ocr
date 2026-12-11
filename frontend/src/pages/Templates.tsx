@@ -1,0 +1,328 @@
+import clsx from "clsx";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, Copy, Lock, Pencil, Plus, Shapes, Table2, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import type { Column, Field, FieldType, Template } from "@/lib/types";
+import { Alert, Modal, PageHeader, Spinner } from "@/components/ui";
+import { plural, t, tk } from "@/lib/i18n";
+
+const TYPE_LABELS: Record<FieldType, string> = {
+  text: tk("Texte"),
+  number: tk("Nombre"),
+  amount: tk("Montant"),
+  date: tk("Date"),
+  boolean: tk("Oui / Non"),
+  table: tk("Tableau de lignes"),
+};
+
+type Draft = { id?: string; name: string; description: string; instructions: string; fields: Field[] };
+
+const emptyField = (): Field => ({ key: "", label: "", type: "text", description: "", required: false });
+const emptyColumn = (): Column => ({ key: "", label: "", type: "text", description: "" });
+
+function FieldEditor({ field, onChange, onRemove, onMove }: { field: Field; onChange: (f: Field) => void; onRemove: () => void; onMove: (d: -1 | 1) => void }) {
+  const set = (patch: Partial<Field>) => onChange({ ...field, ...patch });
+  return (
+    <div className="rounded-sm border border-line bg-canvas p-3">
+      <div className="grid gap-2 md:grid-cols-[1.3fr_1fr_2fr_auto]">
+        <input className="input" placeholder={t("Nom du champ (ex : Total TTC)")} value={field.label} onChange={(e) => set({ label: e.target.value })} />
+        <select
+          className="input"
+          value={field.type}
+          onChange={(e) => {
+            const type = e.target.value as FieldType;
+            set({ type, columns: type === "table" ? field.columns?.length ? field.columns : [emptyColumn()] : undefined });
+          }}
+        >
+          {Object.entries(TYPE_LABELS).map(([v, l]) => (
+            <option key={v} value={v}>
+              {t(l)}
+            </option>
+          ))}
+        </select>
+        <input className="input" placeholder={t("Aide pour l'IA (optionnel)")} value={field.description || ""} onChange={(e) => set({ description: e.target.value })} />
+        <div className="flex items-center gap-0.5">
+          {field.type !== "table" && (
+            <label className="mr-1 flex items-center gap-1.5 text-xs text-muted" title={t("Champ obligatoire")}>
+              <input type="checkbox" checked={!!field.required} onChange={(e) => set({ required: e.target.checked })} className="accent-[rgb(var(--brand))]" />
+              {t("Requis")}
+            </label>
+          )}
+          <button className="btn-ghost p-1.5" onClick={() => onMove(-1)} aria-label={t("Monter")}><ArrowUp className="h-3.5 w-3.5" /></button>
+          <button className="btn-ghost p-1.5" onClick={() => onMove(1)} aria-label={t("Descendre")}><ArrowDown className="h-3.5 w-3.5" /></button>
+          <button className="btn-ghost p-1.5 hover:text-flare" onClick={onRemove} aria-label={t("Supprimer")}><Trash2 className="h-3.5 w-3.5" /></button>
+        </div>
+      </div>
+      {field.type === "table" && (
+        <div className="mt-3 border-l-2 border-brand-300 pl-3">
+          <div className="mb-2 text-xs font-medium text-muted">{t("Colonnes du tableau")}</div>
+          <div className="space-y-2">
+            {(field.columns || []).map((c, i) => (
+              <div key={i} className="grid gap-2 md:grid-cols-[1.3fr_1fr_2fr_auto]">
+                <input
+                  className="input"
+                  placeholder={t("Nom de la colonne")}
+                  value={c.label}
+                  onChange={(e) => set({ columns: field.columns!.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
+                />
+                <select
+                  className="input"
+                  value={c.type}
+                  onChange={(e) => set({ columns: field.columns!.map((x, j) => (j === i ? { ...x, type: e.target.value as Column["type"] } : x)) })}
+                >
+                  {Object.entries(TYPE_LABELS)
+                    .filter(([v]) => v !== "table")
+                    .map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {t(l)}
+                      </option>
+                    ))}
+                </select>
+                <input
+                  className="input"
+                  placeholder={t("Aide pour l'IA (optionnel)")}
+                  value={c.description || ""}
+                  onChange={(e) => set({ columns: field.columns!.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) })}
+                />
+                <button className="btn-ghost p-1.5 hover:text-flare" onClick={() => set({ columns: field.columns!.filter((_, j) => j !== i) })} aria-label={t("Supprimer la colonne")}>
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <button className="btn-ghost btn-sm mt-2 text-brand" onClick={() => set({ columns: [...(field.columns || []), emptyColumn()] })}>
+            <Plus className="h-3.5 w-3.5" /> {t("Colonne")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type TemplateDraft = Draft;
+
+export function TemplateEditor({ draft, onClose, endpoint = "/templates" }: { draft: Draft; onClose: () => void; endpoint?: string }) {
+  const qc = useQueryClient();
+  const [d, setD] = useState<Draft>(draft);
+  const save = useMutation({
+    mutationFn: () =>
+      api(d.id ? `${endpoint}/${d.id}` : endpoint, {
+        method: d.id ? "PUT" : "POST",
+        json: { name: d.name, description: d.description, instructions: d.instructions, fields: d.fields.filter((f) => f.label.trim()) },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["templates"] });
+      qc.invalidateQueries({ queryKey: ["admin"] });
+      onClose();
+    },
+  });
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= d.fields.length) return;
+    const fields = [...d.fields];
+    [fields[i], fields[j]] = [fields[j], fields[i]];
+    setD({ ...d, fields });
+  };
+
+  return (
+    <Modal open onClose={onClose} title={d.id ? t("Modifier le modèle") : t("Nouveau modèle")} wide>
+      <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="label">{t("Nom du modèle")}</label>
+            <input className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder={t("ex : Note de frais")} />
+          </div>
+          <div>
+            <label className="label">{t("Description")}</label>
+            <input className="input" value={d.description} onChange={(e) => setD({ ...d, description: e.target.value })} placeholder={t("À quoi sert ce modèle ?")} />
+          </div>
+        </div>
+        <div>
+          <label className="label">{t("Consignes pour l'IA")} <span className="font-light text-muted">{t("(optionnel)")}</span></label>
+          <textarea
+            className="input min-h-[72px]"
+            value={d.instructions}
+            onChange={(e) => setD({ ...d, instructions: e.target.value })}
+            placeholder={t("ex : Les montants sont en euros. Ignore les lignes de sous-total.")}
+          />
+        </div>
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <label className="label mb-0">{t("Champs à extraire")}</label>
+            <span className="text-xs text-muted">{plural(d.fields.length, "{n} champ", "{n} champs")}</span>
+          </div>
+          <div className="max-h-[42vh] space-y-2 overflow-y-auto pr-1">
+            {d.fields.map((f, i) => (
+              <FieldEditor
+                key={i}
+                field={f}
+                onChange={(nf) => setD({ ...d, fields: d.fields.map((x, j) => (j === i ? nf : x)) })}
+                onRemove={() => setD({ ...d, fields: d.fields.filter((_, j) => j !== i) })}
+                onMove={(dir) => move(i, dir)}
+              />
+            ))}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <button className="btn-secondary btn-sm" onClick={() => setD({ ...d, fields: [...d.fields, emptyField()] })}>
+              <Plus className="h-3.5 w-3.5" /> {t("Champ")}
+            </button>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={() => setD({ ...d, fields: [...d.fields, { ...emptyField(), label: t("Lignes"), type: "table", columns: [emptyColumn()] }] })}
+            >
+              <Table2 className="h-3.5 w-3.5" /> {t("Tableau")}
+            </button>
+          </div>
+        </div>
+        {save.error && <Alert tone="error">{(save.error as Error).message}</Alert>}
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <button className="btn-ghost" onClick={onClose}>{t("Annuler")}</button>
+          <button className="btn-primary" disabled={!d.name.trim() || !d.fields.some((f) => f.label.trim()) || save.isPending} onClick={() => save.mutate()}>
+            {save.isPending && <Spinner />} {t("Enregistrer")}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function TemplateCard({ tpl, canCustomize, onEdit }: { tpl: Template; canCustomize: boolean; onEdit: (tpl: Template) => void }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const dup = useMutation({
+    mutationFn: () => api<Template>(`/templates/${tpl.id}/duplicate`, { method: "POST" }),
+    onSuccess: (nt) => {
+      qc.invalidateQueries({ queryKey: ["templates"] });
+      onEdit(nt);
+    },
+    onError: (e) => alert((e as Error).message),
+  });
+  const del = useMutation({
+    mutationFn: () => api(`/templates/${tpl.id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["templates"] }),
+  });
+  const tables = tpl.fields.filter((f) => f.type === "table");
+  return (
+    <div className="card flex flex-col p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-[21px]">{tpl.name}</h3>
+          <p className="mt-1 text-sm font-light text-muted">{tpl.description || t("Modèle personnalisé")}</p>
+        </div>
+        {tpl.is_system ? (
+          <span className="badge shrink-0 bg-surface text-muted"><Lock className="h-3 w-3" /> {t("Système")}</span>
+        ) : (
+          <span className="badge shrink-0 bg-brand-50 text-brand">{t("Personnalisé")}</span>
+        )}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {tpl.fields
+          .filter((f) => f.type !== "table")
+          .slice(0, open ? undefined : 6)
+          .map((f) => (
+            <span key={f.key} className="badge border border-line bg-canvas text-ink-soft">
+              {f.label}
+            </span>
+          ))}
+        {!open && tpl.fields.filter((f) => f.type !== "table").length > 6 && (
+          <button className="badge text-brand" onClick={() => setOpen(true)}>
+            +{tpl.fields.filter((f) => f.type !== "table").length - 6}
+          </button>
+        )}
+        {tables.map((f) => (
+          <span key={f.key} className="badge bg-star/15 text-warn">
+            <Table2 className="h-3 w-3" /> {f.label} · {t("{n} col.", { n: f.columns?.length ?? 0 })}
+          </span>
+        ))}
+      </div>
+      {tpl.checks.length > 0 && <div className="mt-3 text-xs text-muted">{t("Contrôles : {list}", { list: tpl.checks.map((c) => c.label).join(" · ") })}</div>}
+      <div className="mt-auto flex gap-1 pt-4">
+        {tpl.is_system ? (
+          <button className={clsx("btn-ghost btn-sm", !canCustomize && "opacity-60")} onClick={() => dup.mutate()} disabled={dup.isPending}>
+            <Copy className="h-3.5 w-3.5" /> {t("Dupliquer et adapter")}
+          </button>
+        ) : (
+          <>
+            <button className="btn-ghost btn-sm" onClick={() => onEdit(tpl)}>
+              <Pencil className="h-3.5 w-3.5" /> {t("Modifier")}
+            </button>
+            <button className="btn-ghost btn-sm" onClick={() => dup.mutate()}>
+              <Copy className="h-3.5 w-3.5" /> {t("Dupliquer")}
+            </button>
+            <button className="btn-ghost btn-sm ml-auto hover:text-flare" onClick={() => confirm(t("Supprimer le modèle « {name} » ?", { name: tpl.name })) && del.mutate()}>
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Templates() {
+  const { me } = useAuth();
+  const { data, isLoading } = useQuery({ queryKey: ["templates"], queryFn: () => api<Template[]>("/templates") });
+  const [editing, setEditing] = useState<Draft | null>(null);
+  const canCustomize = !!me?.plan.features?.custom_templates;
+  const custom = (data || []).filter((tpl) => !tpl.is_system);
+  const system = (data || []).filter((tpl) => tpl.is_system);
+  const edit = (tpl: Template) => setEditing({ id: tpl.id, name: tpl.name, description: tpl.description, instructions: tpl.instructions, fields: tpl.fields });
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={t("Modèles")}
+        title={t("Ce que l'IA doit extraire")}
+        subtitle={t("Un modèle décrit les champs et tableaux à extraire. Utilisez les modèles prêts ou créez les vôtres.")}
+        actions={
+          <button
+            className="btn-primary"
+            disabled={!canCustomize}
+            title={canCustomize ? "" : t("Disponible à partir du plan Starter")}
+            onClick={() => setEditing({ name: "", description: "", instructions: "", fields: [emptyField()] })}
+          >
+            <Plus className="h-4 w-4" /> {t("Nouveau modèle")}
+          </button>
+        }
+      />
+      {!canCustomize && (
+        <div className="mb-6">
+          <Alert tone="info">
+            {t("Les modèles personnalisés sont inclus à partir du plan Starter.")}{" "}
+            <Link to="/app/billing" className="link">{t("Voir les plans")}</Link>
+          </Alert>
+        </div>
+      )}
+      {isLoading ? (
+        <div className="grid h-40 place-items-center text-muted">
+          <Spinner className="h-6 w-6" />
+        </div>
+      ) : (
+        <>
+          {custom.length > 0 && (
+            <>
+              <h2 className="mb-3 text-2xl">{t("Mes modèles")}</h2>
+              <div className="mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {custom.map((tpl) => (
+                  <TemplateCard key={tpl.id} tpl={tpl} canCustomize={canCustomize} onEdit={edit} />
+                ))}
+              </div>
+            </>
+          )}
+          <h2 className="mb-3 flex items-center gap-2 text-2xl">
+            <Shapes className="h-5 w-5 text-brand" strokeWidth={1.6} /> {t("Modèles prêts à l'emploi")}
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {system.map((tpl) => (
+              <TemplateCard key={tpl.id} tpl={tpl} canCustomize={canCustomize} onEdit={edit} />
+            ))}
+          </div>
+        </>
+      )}
+      {editing && <TemplateEditor draft={editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
