@@ -22,7 +22,7 @@ const unq = (s) => {
   return body.replace(/\\(.)/g, "$1");
 };
 // Noms propres et marques : jamais traduits.
-const KEEP = new Set(["Sahaza Group", "-IA", "Français", "English", "sahaza-group.com", "SAH-IA OCR"]);
+const KEEP = new Set(["Sahaza Group", "-IA", "Français", "English", "sahaza-group.com", "SAH-IA OCR", "OCR Assistant"]);
 const used = new Map();
 const suspects = [];
 for (const f of files) {

@@ -57,14 +57,19 @@ def call_json(
     schema_name: str,
     tracker: UsageTracker,
     max_tokens: int = 16000,
+    history: list[dict] | None = None,
+    timeout: float | None = None,
 ) -> dict:
     model, price_in, price_out = model_for(mode)
-    resp = client().chat.completions.create(
+    api = client()
+    if timeout:  # échange en direct (OCR Assistant) : réponse rapide ou échec, pas de longues relances
+        api = api.with_options(timeout=timeout, max_retries=1)
+    resp = api.chat.completions.create(
         model=model,
         temperature=0,
         max_completion_tokens=max_tokens,
         store=False,  # RGPD : pas de conservation de la requête dans le tableau de bord OpenAI (stored completions)
-        messages=[{"role": "system", "content": system}, {"role": "user", "content": user_content}],
+        messages=[{"role": "system", "content": system}, *(history or []), {"role": "user", "content": user_content}],
         response_format={"type": "json_schema", "json_schema": {"name": schema_name, "strict": True, "schema": schema}},
     )
     usage = resp.usage

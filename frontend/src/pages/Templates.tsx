@@ -9,7 +9,7 @@ import type { Column, Field, FieldType, Template } from "@/lib/types";
 import { Alert, Modal, PageHeader, Spinner } from "@/components/ui";
 import { plural, t, tk } from "@/lib/i18n";
 
-const TYPE_LABELS: Record<FieldType, string> = {
+export const TYPE_LABELS: Record<FieldType, string> = {
   text: tk("Texte"),
   number: tk("Nombre"),
   amount: tk("Montant"),
@@ -104,18 +104,19 @@ function FieldEditor({ field, onChange, onRemove, onMove }: { field: Field; onCh
 
 export type TemplateDraft = Draft;
 
-export function TemplateEditor({ draft, onClose, endpoint = "/templates" }: { draft: Draft; onClose: () => void; endpoint?: string }) {
+export function TemplateEditor({ draft, onClose, onSaved, endpoint = "/templates" }: { draft: Draft; onClose: () => void; onSaved?: (tpl: Template) => void; endpoint?: string }) {
   const qc = useQueryClient();
   const [d, setD] = useState<Draft>(draft);
   const save = useMutation({
     mutationFn: () =>
-      api(d.id ? `${endpoint}/${d.id}` : endpoint, {
+      api<Template>(d.id ? `${endpoint}/${d.id}` : endpoint, {
         method: d.id ? "PUT" : "POST",
         json: { name: d.name, description: d.description, instructions: d.instructions, fields: d.fields.filter((f) => f.label.trim()) },
       }),
-    onSuccess: () => {
+    onSuccess: (tpl) => {
       qc.invalidateQueries({ queryKey: ["templates"] });
       qc.invalidateQueries({ queryKey: ["admin"] });
+      onSaved?.(tpl);
       onClose();
     },
   });

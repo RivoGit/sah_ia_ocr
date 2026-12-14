@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Down
 import { api, blobUrl, download } from "@/lib/api";
 import { fmtAmount, fmtDate, parseAmount } from "@/lib/format";
 import type { Doc, Extraction, Field, FieldValue, Issue, Row, Template } from "@/lib/types";
+import { AutoCell } from "@/components/AutoCell";
 import { Alert, ConfidenceDot, Modal, Segmented, Spinner, StatusBadge } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
 
@@ -113,6 +114,8 @@ function issuesFor(issues: Issue[], key: string, row?: number) {
   return issues.filter((i) => i.field === key && (row === undefined ? i.row === undefined : i.row === row));
 }
 
+const isNumeric = (c: { type?: string }) => c.type === "amount" || c.type === "number";
+
 function TableEditor({
   field,
   value,
@@ -141,12 +144,12 @@ function TableEditor({
   );
   return (
     <div className="overflow-x-auto rounded-sm border border-line">
-      <table className="w-full min-w-[520px] text-[13px]">
+      <table className="w-full text-[13px]">
         <thead className="bg-surface">
           <tr>
             <th className="w-8 px-2 py-2" />
             {cols.map((c) => (
-              <th key={c.key} className={clsx("px-2 py-2 text-left font-medium text-muted", (c.type === "amount" || c.type === "number") && "text-right")}>
+              <th key={c.key} className={clsx("px-2 py-2 font-medium text-muted", isNumeric(c) ? "text-right" : "text-left")}>
                 {c.label}
               </th>
             ))}
@@ -174,24 +177,23 @@ function TableEditor({
                   !end && rowIssues.length && "bg-star/5",
                 )}
               >
-                <td className="px-2 text-center" title={[spanText, ...rowIssues.map((x) => x.message)].filter(Boolean).join("\n")}>
+                <td className="px-2 pt-2 text-center align-top" title={[spanText, ...rowIssues.map((x) => x.message)].filter(Boolean).join("\n")}>
                   <ConfidenceDot value={Number(r._confidence ?? 1)} />
                 </td>
                 {cols.map((c) => (
-                  <td key={c.key} className="p-0.5">
-                    <input
-                      className={clsx(
-                        "w-full rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-ink hover:border-line focus:border-brand focus:bg-paper focus:outline-none",
-                        (c.type === "amount" || c.type === "number") ? "min-w-[90px] text-right tabular-nums" : c.type === "text" ? "min-w-[170px]" : "min-w-[100px]",
-                      )}
+                  <td key={c.key} className="p-0.5 align-top">
+                    <AutoCell
+                      label={`${c.label} ${i + 1}`}
+                      nowrap={isNumeric(c) || c.type === "date"}
+                      numeric={isNumeric(c)}
                       value={r[c.key] == null ? "" : String(r[c.key])}
                       title={Array.isArray(r._pages) && r._pages.length > 1 ? t("Pages {list}", { list: r._pages.map((p) => p + 1).join(", ") }) : undefined}
-                      onChange={(e) => onChange(value.map((row, j) => (j === i ? { ...row, [c.key]: e.target.value, _confidence: 1 } : row)))}
-                      onDoubleClick={(e) => onLocate((e.target as HTMLInputElement).value)}
+                      onChange={(v) => onChange(value.map((row, j) => (j === i ? { ...row, [c.key]: v, _confidence: 1 } : row)))}
+                      onLocate={onLocate}
                     />
                   </td>
                 ))}
-                <td className="px-1">
+                <td className="px-1 pt-0.5 align-top">
                   <button className="p-1 text-muted hover:text-flare" title={t("Supprimer la ligne")} onClick={() => onChange(value.filter((_, j) => j !== i))}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -296,7 +298,11 @@ export default function DocumentReview() {
 
   const locate = async (q: string) => {
     if (!q || q.length < 2) return;
-    const r = await api<{ hits: Hit[] }>(`/documents/${id}/locate?q=${encodeURIComponent(q)}`);
+    const find = (text: string) => api<{ hits: Hit[] }>(`/documents/${id}/locate?q=${encodeURIComponent(text)}`);
+    let r = await find(q);
+    // valeur réunie depuis plusieurs lignes du document (adresse) : on cherche sa première partie
+    const part = q.split(/,\s|\n/)[0].trim();
+    if (!r.hits.length && part.length >= 3 && part !== q) r = await find(part);
     setHits(r.hits);
     if (r.hits.length) setPage(r.hits[0].page);
   };
@@ -304,6 +310,8 @@ export default function DocumentReview() {
   const fields = data?.template?.fields || [];
   const scalars = useMemo(() => fields.filter((f) => f.type !== "table"), [fields]);
   const tables = useMemo(() => fields.filter((f) => f.type === "table"), [fields]);
+  // tableau large : plus de place que l'aperçu
+  const wide = tables.some((f) => (f.columns || []).length > 4);
 
   if (isLoading)
     return (
@@ -368,12 +376,12 @@ export default function DocumentReview() {
       {notice && <div className="mb-3"><Alert tone="success">{notice}</Alert></div>}
       {(save.error || validate.error) && <div className="mb-3"><Alert tone="error">{((save.error || validate.error) as Error).message}</Alert></div>}
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className={clsx("grid gap-5", wide ? "xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "xl:grid-cols-2")}>
         <div className="h-[80vh] xl:sticky xl:top-3 xl:h-[calc(100vh-11rem)] xl:min-h-[520px]">
           <Viewer doc={doc} hits={hits} page={page} setPage={setPage} />
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           {issues.length > 0 && (
             <div className="card border-star/40 p-4">
               <div className="mb-2 flex items-center gap-2 text-sm font-medium text-warn">

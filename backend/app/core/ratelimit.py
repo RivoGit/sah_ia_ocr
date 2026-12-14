@@ -67,6 +67,7 @@ LOGIN_FAILS_PER_EMAIL = (5, 15 * 60)  # échecs par compte avant blocage tempora
 REGISTER_PER_IP = (5, 60 * 60)        # créations de compte par adresse IP
 REFRESH_PER_IP = (60, 60)             # renouvellements de session par adresse IP
 UPLOAD_PER_USER = (20, 60)            # envois de fichiers par utilisateur
+ASSISTANT_PER_USER = (12, 60)         # messages à OCR Assistant par utilisateur
 
 
 def client_ip(request: Request) -> str:

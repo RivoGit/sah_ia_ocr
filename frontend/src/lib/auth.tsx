@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, onAuthChange, refreshToken, setToken } from "./api";
+import { clearAssistant } from "./assistant";
 import type { Me } from "./types";
 
 interface AuthState {
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
     setToken(null);
+    clearAssistant();
     qc.clear();
   }, [qc]);
 

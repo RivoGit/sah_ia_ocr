@@ -71,13 +71,13 @@ def test_merge_and_validate():
 def test_exports():
     t = tpl("grand_livre")
     item = {"document": {"id": "x", "filename": "gl.pdf", "status_label": "Validé"},
-            "data": {"societe": {"value": "SERVIMMO", "confidence": 1},
+            "data": {"societe": {"value": "EXEMPLIA", "confidence": 1},
                      "comptes": {"value": [{"code": "40100000", "libelle": "Fournisseur", "total_debit": "1 153,00",
                                             "total_credit": "1 153,00", "_confidence": 1}], "confidence": 1}}}
     csv_text = to_csv(t, [item]).decode("utf-8-sig")
     assert "40100000" in csv_text and "1153,0" in csv_text
     assert to_xlsx(t, [item])[:2] == b"PK"
-    assert b"SERVIMMO" in to_json(t, [item])
+    assert b"EXEMPLIA" in to_json(t, [item])
 
 
 def test_read_sample_pdf():
@@ -98,24 +98,24 @@ def test_grand_livre_account_labels():
     text = "\n".join([
         "         Date          Jnl        Folio                     Libellé                   Let.      Débit            Crédit",
         "         40100000              Fournisseur   Collectif",
-        "                             F000516     ALENGRIN     Benoit",
-        "         29/07/2026    FAC         747         ALENGRIN     Benoit Honoraires  TJ                                        973,00",
+        "                             F000516     DURANVAL     Camille",
+        "         29/07/2026    FAC         747         DURANVAL     Camille Honoraires  TJ                                        973,00",
         "                                               Référé  appel en cause",
         "                                                         Totaux  auxiliaire : F000516                 1 153,00         1 153,00",
-        "                             F000480     TOTAL   ENERGIE",
-        "         01/06/2026    ANV         768         ANV   Annulation : TOTAL  ENERGIE                         34,19",
+        "                             F000480     TOTAL   BUREAU",
+        "         01/06/2026    ANV         768         ANV   Annulation : TOTAL  BUREAU                         34,19",
         "                                                          Totaux  compte   : 62111000                 1 200,00           700,00",
         "                               Honoraires   CONSIG.   COMPLEMENTAIRE        ET",
         "         62210004",
         "                               TVX  REGARDS",
-        "         01/06/2026    REP         766         TGGV    Commissaires   de justice                         57,93",
+        "         01/06/2026    REP         766         ABCD    Commissaires   de justice                         57,93",
         "                                               Assignation",
     ])
     pages = [PageContent(index=0, is_native=True, text=text)]
     h = header_labels(pages)
-    assert h["F000516"] == "ALENGRIN Benoit"
+    assert h["F000516"] == "DURANVAL Camille"
     assert h["40100000"] == "Fournisseur Collectif"
-    assert h["F000480"] == "TOTAL ENERGIE"          # un libellé peut commencer par « Total »
+    assert h["F000480"] == "TOTAL BUREAU"          # un libellé peut commencer par « Total »
     assert h["62210004"] == "Honoraires CONSIG. COMPLEMENTAIRE ET TVX REGARDS"  # libellé sur deux lignes
     assert "29/07/2026" not in h and "0262" not in h
 
@@ -123,22 +123,22 @@ def test_grand_livre_account_labels():
     data = {"comptes": {"value": [
         {"code": "F000516", "libelle": "A vérifier", "total_debit": "1 153,00"},
         {"code": "62210004", "libelle": "", "total_debit": "57,93"},
-        {"code": "99999999", "libelle": "LHAB   REALISATIONS", "total_debit": "1,00"},
+        {"code": "99999999", "libelle": "NOVA   CONSTRUCTIONS", "total_debit": "1,00"},
     ]}}
     assert fill_account_labels(data, fields, pages) == 2
     rows = data["comptes"]["value"]
-    assert [r["libelle"] for r in rows] == ["ALENGRIN Benoit", "Honoraires CONSIG. COMPLEMENTAIRE ET TVX REGARDS", "LHAB REALISATIONS"]
+    assert [r["libelle"] for r in rows] == ["DURANVAL Camille", "Honoraires CONSIG. COMPLEMENTAIRE ET TVX REGARDS", "NOVA CONSTRUCTIONS"]
 
 
 def test_row_pages_and_collective_end():
     from app.services.ocr.document_reader import PageContent
     from app.services.ocr.rowpages import assign_row_pages
 
-    p1 = "40100000 Fournisseur Collectif\nF000516 ALENGRIN Benoit\n29/07/2026 FAC 747 Honoraires 973,00\nTotaux auxiliaire : F000516 1 153,00 1 153,00\nF000002 SERVIMMO\n01/06/2026 ANV 70,00"
-    p2 = "01/06/2026 ANV Paiement SERVIMMO 705,58\nTotaux auxiliaire : F000002 5 699,16 5 979,16\nTotaux compte : 40100000 6 852,16 7 132,16\n62111000 Honoraires de Gestion\nTotaux compte : 62111000 1 200,00 700,00"
+    p1 = "40100000 Fournisseur Collectif\nF000516 DURANVAL Camille\n29/07/2026 FAC 747 Honoraires 973,00\nTotaux auxiliaire : F000516 1 153,00 1 153,00\nF000002 EXEMPLIA\n01/06/2026 ANV 70,00"
+    p2 = "01/06/2026 ANV Paiement EXEMPLIA 705,58\nTotaux auxiliaire : F000002 5 699,16 5 979,16\nTotaux compte : 40100000 6 852,16 7 132,16\n62111000 Honoraires de Gestion\nTotaux compte : 62111000 1 200,00 700,00"
     pages = [PageContent(index=0, text=p1, is_native=True), PageContent(index=1, text=p2, is_native=True)]
     fields = [{"key": "comptes", "type": "table", "columns": [{"key": "code"}, {"key": "libelle"}, {"key": "total_debit", "type": "amount"}]}]
-    rows = [{"code": "F000516", "libelle": "ALENGRIN Benoit"}, {"code": "F000002", "libelle": "SERVIMMO"},
+    rows = [{"code": "F000516", "libelle": "DURANVAL Camille"}, {"code": "F000002", "libelle": "EXEMPLIA"},
             {"code": "40100000", "libelle": "Fournisseur Collectif"}, {"code": "62111000", "libelle": "Honoraires de Gestion"},
             {"code": "ZZZ999", "libelle": "introuvable", "_page": 2}]
     data = {"comptes": {"value": rows}}
@@ -280,3 +280,127 @@ def test_storage_encryption_roundtrip(tmp_path, monkeypatch):
 def uuid_mod():
     import uuid
     return uuid
+
+
+# ---------------------------------------------------------------- grand livre : écritures
+
+def _gl_page(rows: list[tuple]) -> list:
+    """Page fictive : rows = [(top, [(texte, x0, x1), …]), …], sous la ligne d'en-tête des colonnes."""
+    from app.services.ocr.document_reader import Word
+
+    head = [("Date", 46, 63), ("Jnl", 95, 106), ("Folio", 133, 152), ("Libellé", 225, 250), ("Let.", 315, 330),
+            ("Débit", 352, 372), ("Crédit", 409, 432), ("Solde", 456, 478), ("Débit", 480, 500),
+            ("Solde", 512, 534), ("Crédit", 536, 560)]
+    return [Word(t, x0, x1, top) for top, ws in [(60, head), *rows] for t, x0, x1 in ws]
+
+
+def _gl_pages(total_f1: str = "153,00") -> list:
+    p1 = _gl_page([
+        (80, [("40100000", 32, 67), ("Fournisseur", 109, 155), ("Collectif", 158, 189)]),
+        (95, [("F0001", 102, 133), ("TOTAL", 145, 170), ("BUREAU", 172, 208)]),
+        (110, [("01/06/2026", 32, 72), ("FAC", 81, 97), ("747", 124, 137), ("TOTAL", 166, 190), ("BUREAU", 192, 220),
+               ("fact", 222, 240), ("1", 417, 420), ("153,00", 423, 448), ("1", 533, 536), ("153,00", 539, 564)]),
+        (119, [("N°", 166, 175), ("0262", 177, 195)]),
+        (130, [("Totaux", 226, 250), ("à", 252, 256), ("reporter", 258, 280), (":", 282, 284), ("1", 417, 420), ("153,00", 423, 448)]),
+    ])
+    p2 = _gl_page([  # le compte se poursuit sans être répété
+        (80, [("02/06/2026", 32, 72), ("BAN", 81, 98), ("748", 124, 137), ("Paiement", 166, 200), ("153,00", 364, 389)]),
+        (95, [("Totaux", 201, 226), ("auxiliaire", 229, 263), (":", 266, 268), ("F0001", 270, 302),
+              (total_f1, 364, 389), ("1", 417, 420), ("153,00", 423, 448)]),
+        (110, [("Honoraires", 109, 150), ("CONSIG.", 152, 180)]),  # libellé de part et d'autre du code
+        (115, [("62210004", 32, 67)]),
+        (120, [("TVX", 109, 125), ("REGARDS", 127, 160)]),
+        (135, [("03/06/2026", 32, 72), ("REP", 81, 97), ("766", 124, 137), ("Assignation", 166, 210), ("1", 358, 361), ("000,00", 364, 389)]),
+        (150, [("Totaux", 201, 226), ("compte", 229, 255), (":", 266, 268), ("62210004", 270, 302), ("1", 358, 361), ("000,00", 364, 389)]),
+        (165, [("Totaux", 201, 226), ("édition", 229, 255), (":", 266, 268), ("1", 358, 361), ("153,00", 364, 389),
+               ("1", 417, 420), ("153,00", 423, 448)]),
+    ])
+    return [p1, p2]
+
+
+def test_ledger_entries_parser():
+    from app.services.ocr import ledger
+    from app.services.ocr.document_reader import Word
+
+    led = ledger.parse(_gl_pages())
+    assert [(r["compte"], r["date"], r["libelle"], r["debit"], r["credit"], r["_page"]) for r in led.rows] == [
+        ("40100000 F0001 TOTAL BUREAU", "01/06/2026", "TOTAL BUREAU fact N° 0262", None, "1 153,00", 1),
+        ("40100000 F0001 TOTAL BUREAU", "02/06/2026", "Paiement", "153,00", None, 2),
+        ("62210004 Honoraires CONSIG. TVX REGARDS", "03/06/2026", "Assignation", "1 000,00", None, 2),
+    ]
+    assert (led.total_debit, led.total_credit) == ("1 153,00", "1 153,00")
+    assert led.header == {}  # pas de bloc d'adresse au-dessus des colonnes
+    pages = _gl_pages()
+    pages[0] += [Word(t, x, x + 10, top) for t, x, top in (
+        ("EXEMPLIA", 371, 10), ("3", 371, 19), ("Avenue", 382, 19), ("GRAND", 153, 28), ("2", 371, 28), ("BIS", 382, 28),
+        ("Ecr.", 45, 45), ("75000", 371, 45), ("EXEMPLEVILLE", 396, 45))]
+    assert ledger.parse(pages).header == {"societe": "EXEMPLIA", "adresse": "3 Avenue, 2 BIS", "code_postal": "75000",
+                                          "ville": "EXEMPLEVILLE"}
+    assert ledger.parse(_gl_pages(total_f1="154,00")) is None  # total imprimé différent : résultat refusé
+    assert ledger.parse([[]]) is None
+
+    rows = [{"compte": "A"}, {"compte": None}, {"compte": "B"}, {"compte": ""}]
+    assert ledger.fill_missing_accounts(rows) == 2 and [r["compte"] for r in rows] == ["A", "A", "B", "B"]
+
+
+def test_ledger_entries_template(monkeypatch):
+    """Modèle complet : écritures sans IA, pages, contrôles, exports avec dates JJ/MM/AAAA."""
+    import io
+    from datetime import datetime
+
+    from openpyxl import load_workbook
+
+    from app import seed
+    from app.i18n import _lang, localize_template_dict, set_lang
+    from app.services import exports
+    from app.services.ocr import ledger, pipeline
+    from app.services.ocr.document_reader import PageContent
+    from app.services.ocr.labels import fill_account_labels
+    from app.services.ocr.rowpages import assign_row_pages
+    from app.services.ocr.validator import validate
+
+    tpl = next(t for t in seed.TEMPLATES if t["code"] == "grand_livre_ecritures")
+    table = ledger.entries_field(tpl["fields"])
+    assert [c["label"] for c in table["columns"]] == ["Compte", "Date", "Libellé", "Débit", "Crédit"]
+    assert ledger.entries_field(next(t for t in seed.TEMPLATES if t["code"] == "grand_livre")["fields"]) is None
+    assert tpl["code"] in pipeline.MANUAL_ONLY
+
+    asked = []
+    monkeypatch.setattr(ledger, "read_words", lambda path: _gl_pages())
+    monkeypatch.setattr(pipeline, "extract", lambda path, pages, t, mode, tr: (
+        asked.append([f["key"] for f in t["fields"]]) or {k: {"value": None, "confidence": 0.0} for k in asked[-1]}))
+    pages = [PageContent(index=i, text="62210004   Honoraires", is_native=True) for i in range(2)]
+    data = pipeline.extract_data(None, pages, tpl, "fast", None)
+    assert asked == [["societe", "adresse", "code_postal", "ville", "periode_debut", "periode_fin"]]  # l'IA ne lit que l'en-tête
+    assert fill_account_labels(data, tpl["fields"], pages) == 0     # le libellé d'écriture n'est pas remplacé
+    assign_row_pages(data, tpl["fields"], pages)
+    assert [r["_pages"] for r in data["ecritures"]["value"]] == [[0], [1], [1]]
+    assert validate(data, tpl["fields"], tpl["checks"]) == []
+
+    data["ecritures"]["value"].pop()
+    assert len(validate(data, tpl["fields"], tpl["checks"])) == 1  # écriture supprimée : le total débit ne tombe plus juste
+
+    items = [{"document": {"filename": "gl.pdf", "status_label": "Validé", "id": "1"}, "data": data}]
+    sheet = load_workbook(io.BytesIO(exports.to_xlsx(tpl, items)))["Écritures"]
+    assert [c.value for c in sheet[1]][2:] == ["Compte", "Date", "Libellé", "Débit", "Crédit"]
+    assert sheet["D2"].value == datetime(2026, 6, 1) and sheet["D2"].number_format == "dd/mm/yyyy"
+    assert "01/06/2026" in exports.to_csv(tpl, items).decode("utf-8-sig")
+
+    token = set_lang("en")
+    try:
+        loc = localize_template_dict({**tpl, "is_system": True})
+        assert loc["name"] == "General ledger entries"
+        assert [c["label"] for c in loc["fields"][-1]["columns"]] == ["Account", "Date", "Label", "Debit", "Credit"]
+    finally:
+        _lang.reset(token)
+
+
+def test_ledger_entries_sample_pdf():
+    """Document réel (hors Git) : 274 écritures équilibrées, contrôlées par les totaux imprimés."""
+    if not SAMPLE.exists():
+        return
+    from app.services.ocr import ledger
+
+    led = ledger.read_entries(SAMPLE)
+    assert led and len(led.rows) == 274 and led.total_debit and led.total_debit == led.total_credit
+    assert set(led.header) == {"societe", "adresse", "code_postal", "ville"} and len(led.header["code_postal"]) == 5

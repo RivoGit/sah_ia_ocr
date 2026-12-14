@@ -104,10 +104,22 @@ stripe listen --forward-to localhost:8000/api/billing/webhook/stripe
 | Page scannée ou photo | 2 / page |
 | Tableau de lignes | +1 / page |
 | Mode Précis | × 2 |
+| OCR Assistant (plans Pro et Business) | 1 / message, +1 / fichier ou lien |
 | Classification, contrôles, révision, exports | gratuit |
 | Échec du traitement | non débité |
 
 Les crédits sont **réservés** à l'import, **débités au coût réel** en fin de traitement, **libérés** en cas d'échec. Registre en ajout seul (`credit_ledger`). Le coût OpenAI réel de chaque traitement est enregistré dans `llm_usage`.
+
+## OCR Assistant
+
+Chat flottant qui conçoit un modèle à partir d'une consigne, d'une capture, d'un PDF, d'un tableur (xlsx, csv), d'un
+document Word ou d'un lien (page web, fichier, Google Sheets / Docs / Drive partagé par lien). Il propose le modèle ;
+l'utilisateur le crée d'un clic, l'ajuste, ou demande une modification.
+
+- Accès : option « OCR Assistant » du plan (Administration → Plans), active pour Pro et Business.
+- Crédits : réservés à l'envoi, débités seulement si une réponse est rendue (`app/services/credits.py`).
+- Liens : adresses publiques uniquement, 10 Mo et 25 s maximum (`app/services/assistant/links.py`).
+- IA : modèle `OPENAI_MODEL_ACCURATE` ; coût réel dans `llm_usage` (`purpose = assistant`).
 
 ## Tests
 

@@ -33,7 +33,7 @@ const STATUS_STYLE: Record<DocStatus, string> = {
 
 export function StatusBadge({ status, label }: { status: DocStatus; label: string }) {
   return (
-    <span className={clsx("badge", STATUS_STYLE[status])}>
+    <span className={clsx("badge whitespace-nowrap", STATUS_STYLE[status])}>
       {(status === "processing" || status === "queued") && <Spinner className="h-3 w-3" />}
       {status === "validated" && <CheckCircle2 className="h-3 w-3" />}
       {label}

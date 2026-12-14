@@ -16,6 +16,10 @@
 Côté code : les requêtes sont envoyées avec `store=False` (pas de conservation dans les « stored completions »
 du tableau de bord) ; seul le contenu des pages et les consignes sont transmis, jamais le nom ni l'e-mail du client.
 
+**OCR Assistant** : messages, fichiers joints et contenu des liens envoyés par l'utilisateur sont transmis à OpenAI dans
+les mêmes conditions. Rien n'est enregistré côté serveur (seuls le nombre de tokens, le coût et les crédits débités le
+sont) ; la conversation reste dans l'onglet du navigateur (`sessionStorage`), effacée à la déconnexion.
+
 **À faire par Sahaza Group (organisation OpenAI) :**
 
 1. Accepter le **Data Processing Addendum** d'OpenAI (Paramètres de l'organisation → *Legal / Data processing addendum*).

@@ -109,7 +109,7 @@ const FEATURES: { key: "custom_templates" | "accurate_mode" | "api" | "chatbot";
   { key: "custom_templates", label: tk("Modèles personnalisés") },
   { key: "accurate_mode", label: tk("Mode Précis") },
   { key: "api", label: tk("API (bientôt)") },
-  { key: "chatbot", label: tk("Assistant IA (bientôt)") },
+  { key: "chatbot", label: "OCR Assistant" },
 ];
 
 function PlanCard({ plan }: { plan: AdminPlan }) {

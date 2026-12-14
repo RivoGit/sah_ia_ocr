@@ -9,6 +9,7 @@ from app.core.database import scope_session
 from app.models import Document, Extraction, LlmUsage, Template, now_utc
 from app.services import credits, storage
 from app.services.ocr import document_reader as reader
+from app.services.ocr import ledger
 from app.services.ocr.extractor import classify, extract
 from app.services.ocr.labels import fill_account_labels
 from app.services.ocr.rowpages import assign_row_pages
@@ -25,6 +26,34 @@ def template_dict(t: Template) -> dict:
 
 def has_table(fields: list[dict]) -> bool:
     return any(f.get("type") == "table" for f in fields)
+
+
+# Même document que « Grand livre comptable » mais détail différent : à choisir à l'import, jamais détecté automatiquement.
+MANUAL_ONLY = {"grand_livre_ecritures"}
+
+
+def extract_data(path: reader.Source, pages: list[reader.PageContent], template: dict, mode: str,
+                 tracker: UsageTracker) -> dict:
+    """Extraction par l'IA, sauf les écritures d'un grand livre natif : lues directement et contrôlées par les totaux."""
+    table = ledger.entries_field(template["fields"])
+    if table is None:
+        return extract(path, pages, template, mode, tracker)
+    result = ledger.read_entries(path) if all(p.is_native for p in pages) else None
+    if result is None:
+        data = extract(path, pages, template, mode, tracker)
+        ledger.fill_missing_accounts(data[table["key"]]["value"])
+        return data
+
+    known = {table["key"]: {"value": result.rows, "confidence": 1.0}}
+    keys = {f["key"] for f in template["fields"]}
+    for key, value in {**result.header, "total_debit": result.total_debit, "total_credit": result.total_credit}.items():
+        if value and key in keys:
+            known[key] = {"value": value, "confidence": 1.0}
+    log.info("Grand livre : %d écriture(s) lue(s) et contrôlée(s) par les totaux imprimés", len(result.rows))
+    rest = [f for f in template["fields"] if f["key"] not in known]
+    # en-tête (société, période…) : les deux premières pages suffisent
+    data = extract(path, pages[:2], {**template, "fields": rest}, mode, tracker) if rest else {}
+    return {**data, **known}
 
 
 def _save_usage(db: Session, doc: Document, tracker: UsageTracker) -> None:
@@ -51,14 +80,14 @@ def process_document(db: Session, document_id: uuid.UUID, workspace_id: uuid.UUI
         ).all()
         tpl = db.get(Template, doc.template_id) if doc.template_id else None
         if tpl is None or doc.auto_template:
-            code = classify(path, pages, [template_dict(t) for t in templates], tracker)
+            code = classify(path, pages, [template_dict(t) for t in templates if t.code not in MANUAL_ONLY], tracker)
             # un modèle du workspace l'emporte sur un modèle système de même code
             candidates = sorted((t for t in templates if t.code == code), key=lambda t: t.workspace_id is None)
             tpl = candidates[0] if candidates else next(t for t in templates if t.code == "generique")
             doc.template_id = tpl.id
 
         tdict = template_dict(tpl)
-        data = extract(path, pages, tdict, doc.mode, tracker)
+        data = extract_data(path, pages, tdict, doc.mode, tracker)
         fixed = fill_account_labels(data, tdict["fields"], pages)
         if fixed:
             log.info("Document %s : %d libellé(s) de compte repris des lignes d'en-tête", doc.id, fixed)

@@ -8,10 +8,10 @@ Règles :
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
-from app.models import CreditHold, CreditLedger
+from app.models import CreditHold, CreditLedger, Document
 
 # ---------------------------------------------------------------- grille
 
@@ -19,6 +19,8 @@ CREDITS_NATIVE_PAGE = 1
 CREDITS_SCANNED_PAGE = 2
 CREDITS_TABLE_PER_PAGE = 1
 ACCURATE_MULTIPLIER = 2
+CREDITS_ASSISTANT_MESSAGE = 1
+CREDITS_ASSISTANT_SOURCE = 1  # par fichier ou lien lu
 
 
 def estimate_credits(page_count: int, native_pages: int, has_table: bool, mode: str) -> int:
@@ -30,6 +32,10 @@ def estimate_credits(page_count: int, native_pages: int, has_table: bool, mode: 
     if mode == "accurate":
         total *= ACCURATE_MULTIPLIER
     return max(total, 1)
+
+
+def assistant_credits(sources: int) -> int:
+    return CREDITS_ASSISTANT_MESSAGE + sources * CREDITS_ASSISTANT_SOURCE
 
 
 # ---------------------------------------------------------------- soldes
@@ -136,6 +142,16 @@ def settle(db: Session, workspace_id: uuid.UUID, document_id: uuid.UUID, actual:
                 )
             )
     return to_charge
+
+
+def release_orphans(db: Session, older_than: datetime) -> int:
+    """Libère les réservations abandonnées sans document (message d'OCR Assistant interrompu par un arrêt de l'API)."""
+    return db.execute(
+        update(CreditHold).where(
+            CreditHold.status == "active", CreditHold.created_at < older_than,
+            CreditHold.document_id.not_in(select(Document.id)),
+        ).values(status="released").execution_options(synchronize_session=False)
+    ).rowcount
 
 
 def reset_monthly(db: Session, workspace_id: uuid.UUID, new_amount: int, plan_name: str) -> None:

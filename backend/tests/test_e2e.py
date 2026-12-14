@@ -109,12 +109,12 @@ def test_full_flow(client, monkeypatch):
     def fake_extract(path, pages, template, mode, tracker):
         assert len(pages) == 9 and "Totaux" in pages[0].text
         return {
-            "societe": {"value": "SERVIMMO", "confidence": 0.98},
+            "societe": {"value": "EXEMPLIA", "confidence": 0.98},
             "periode_debut": {"value": "2026-06-01", "confidence": 0.95},
             "periode_fin": {"value": "2026-12-03", "confidence": 0.95},
             "date_edition": {"value": "2026-12-03", "confidence": 0.4},
             "comptes": {"value": [
-                {"code": "F000516", "libelle": "ALENGRIN Benoit", "total_debit": "1 153,00", "total_credit": "1 153,00", "_confidence": 0.95},
+                {"code": "F000516", "libelle": "DURANVAL Camille", "total_debit": "1 153,00", "total_credit": "1 153,00", "_confidence": 0.95},
                 {"code": "70200007", "libelle": "Provision Appel en cause", "total_debit": None, "total_credit": "1 000,00", "_confidence": 0.5},
             ], "confidence": 0.7},
         }
@@ -139,7 +139,7 @@ def test_full_flow(client, monkeypatch):
     data = client.get(f"/api/data?template_id={gl['id']}", headers=a).json()
     assert len(data["items"]) == 1
     assert client.get("/api/data/templates", headers=a).json()[0]["count"] == 1
-    for fmt, marker in (("csv", b"F000516"), ("json", b"SERVIMMO"), ("xlsx", b"PK")):
+    for fmt, marker in (("csv", b"F000516"), ("json", b"EXEMPLIA"), ("xlsx", b"PK")):
         r = client.get(f"/api/exports?template_id={gl['id']}&format={fmt}", headers=a)
         assert r.status_code == 200 and marker in r.content, fmt
     assert client.get(f"/api/exports?template_id={gl['id']}&format=csv", headers=b).content.count(b"\n") <= 1

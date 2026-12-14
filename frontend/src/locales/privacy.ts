@@ -9,7 +9,7 @@ export interface PrivacySection {
   items?: string[];
 }
 
-export const PRIVACY_UPDATED = "2026-12-11";
+export const PRIVACY_UPDATED = "2026-12-14";
 export const PRIVACY_CONTACT = "contact@sahaza-group.com";
 
 export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sections: PrivacySection[] }> = {
@@ -47,6 +47,7 @@ export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sectio
         title: "Sous-traitants et intelligence artificielle",
         paragraphs: [
           "La lecture des documents utilise l'API d'OpenAI. Seuls le texte ou l'image des pages à traiter et les consignes d'extraction lui sont transmis, sans votre nom ni votre adresse e-mail. Les requêtes sont envoyées sans conservation dans le tableau de bord OpenAI ; selon les conditions d'OpenAI, les données transmises par son API ne servent pas à entraîner ses modèles et peuvent être conservées au plus 30 jours pour la détection des abus.",
+          "OCR Assistant (chat) : vos messages, les fichiers joints et le contenu des liens que vous envoyez sont transmis à OpenAI dans les mêmes conditions, pour préparer un modèle. Nos serveurs lisent ces liens à votre demande. Ni la conversation ni ces fichiers ne sont enregistrés sur nos serveurs : la conversation reste dans l'onglet de votre navigateur et s'efface à la déconnexion ou à la fermeture de l'onglet.",
           "OpenAI étant situé aux États-Unis, ce transfert est encadré par l'accord de traitement des données (DPA) d'OpenAI et les clauses contractuelles types de la Commission européenne.",
           "Paiements : Stripe, lorsque le paiement en ligne est activé. Envoi d'e-mails : le prestataire SMTP de Sahaza Group.",
         ],
@@ -119,6 +120,7 @@ export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sectio
         title: "Processors and artificial intelligence",
         paragraphs: [
           "Documents are read using the OpenAI API. Only the text or image of the pages to process and the extraction instructions are sent, without your name or email address. Requests are sent with storage in the OpenAI dashboard turned off; under OpenAI's terms, data sent through its API is not used to train its models and may be kept for up to 30 days for abuse monitoring.",
+          "OCR Assistant (chat): your messages, attached files and the content of the links you send are passed to OpenAI under the same conditions, to prepare a template. Our servers read those links at your request. Neither the conversation nor those files are stored on our servers: the conversation stays in your browser tab and is cleared when you sign out or close the tab.",
           "As OpenAI is based in the United States, this transfer is governed by OpenAI's Data Processing Addendum (DPA) and the European Commission's standard contractual clauses.",
           "Payments: Stripe, when online payment is enabled. Emails: Sahaza Group's SMTP provider.",
         ],

@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+from datetime import date
 
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -17,6 +18,15 @@ def _cell(value, type_: str):
     """Valeur typée pour Excel/JSON (nombre, date ISO) avec repli sur le texte d'origine."""
     norm = normalize(value, type_)
     return norm if norm is not None else value
+
+
+def _column_cell(value, col: dict):
+    """Colonne de date avec « format » : vraie date (affichée JJ/MM/AAAA) au lieu du texte ISO."""
+    out = _cell(value, col.get("type", "text"))
+    if col.get("type") == "date" and col.get("format") == "dd/mm/yyyy":
+        iso = normalize(value, "date")
+        return date.fromisoformat(iso) if iso else out
+    return out
 
 
 def build_rows(template: dict, items: list[dict]) -> tuple[list[dict], dict[str, list[dict]]]:
@@ -35,7 +45,7 @@ def build_rows(template: dict, items: list[dict]) -> tuple[list[dict], dict[str,
             for i, r in enumerate((data.get(t["key"]) or {}).get("value") or []):
                 line = {tr("Document"): doc["filename"], tr("N°"): i + 1}
                 for col in t.get("columns") or []:
-                    line[col.get("label", col["key"])] = _cell(r.get(col["key"]), col.get("type", "text"))
+                    line[col.get("label", col["key"])] = _column_cell(r.get(col["key"]), col)
                 details[t["key"]].append(line)
     return main, details
 
@@ -66,8 +76,13 @@ def to_csv(template: dict, items: list[dict]) -> bytes:
         en = get_lang() == "en"
         writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()), delimiter="," if en else ";")
         writer.writeheader()
+        def text(v):
+            if isinstance(v, float):
+                return str(v) if en else str(v).replace(".", ",")
+            return v.strftime("%d/%m/%Y") if isinstance(v, date) else v
+
         for r in rows:
-            writer.writerow({k: (str(v) if en else str(v).replace(".", ",")) if isinstance(v, float) else v for k, v in r.items()})
+            writer.writerow({k: text(v) for k, v in r.items()})
     return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM : ouverture correcte dans Excel
 
 
@@ -90,6 +105,8 @@ def _write_sheet(ws, rows: list[dict]) -> None:
             for cell in row:
                 if isinstance(cell.value, float):
                     cell.number_format = "#,##0.00"
+                elif isinstance(cell.value, date):
+                    cell.number_format = "dd/mm/yyyy"
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
 

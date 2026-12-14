@@ -12,10 +12,12 @@ argon2-cffi==23.1.0
 pymupdf==1.25.1
 pdfplumber==0.11.4
 openai==1.58.1
+# utilisés par le client OpenAI (httpx) et la lecture des liens d'OCR Assistant (httpcore)
+httpx==0.28.1
+httpcore==1.0.9
 stripe==11.4.1
 openpyxl==3.1.5
 python-dateutil==2.9.0.post0
 cryptography==51.0.1
 # Tests uniquement (non installés dans l'image Docker)
 pytest==8.3.4
-httpx==0.28.1

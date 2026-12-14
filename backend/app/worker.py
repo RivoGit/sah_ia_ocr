@@ -106,6 +106,15 @@ def renew_credits() -> None:
         db.close()
 
 
+def release_orphan_holds() -> None:
+    db = system_session()
+    try:
+        credits.release_orphans(db, now_utc() - STALE_AFTER)
+        db.commit()
+    finally:
+        db.close()
+
+
 def loop(worker_name: str) -> None:
     log.info("%s prêt", worker_name)
     while not _stop.is_set():
@@ -132,6 +141,7 @@ def maintenance_loop() -> None:
         try:
             recover_stale_jobs()
             renew_credits()
+            release_orphan_holds()
             if time.monotonic() - last_purge > 3600:  # purge horaire
                 purge()
                 last_purge = time.monotonic()

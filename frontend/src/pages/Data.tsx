@@ -16,6 +16,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRi
 import { api, download } from "@/lib/api";
 import { fmtAmount, parseAmount } from "@/lib/format";
 import type { Doc, Field, FieldValue, Issue, Row, Template } from "@/lib/types";
+import { AutoCell } from "@/components/AutoCell";
 import { EmptyState, PageHeader, Segmented, Spinner, StatusBadge } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
 
@@ -48,20 +49,19 @@ function pageWindow(current: number, count: number): (number | "…")[] {
 const naturalCompare = (a: unknown, b: unknown) =>
   String(a ?? "").localeCompare(String(b ?? ""), "fr", { numeric: true, sensitivity: "base" });
 
-function EditableCell({ value, numeric, onSave }: { value: unknown; numeric: boolean; onSave?: (v: string) => void }) {
+function EditableCell({ value, numeric, nowrap, label, onSave }: { value: unknown; numeric: boolean; nowrap: boolean; label: string; onSave?: (v: string) => void }) {
   const [v, setV] = useState(value == null ? "" : String(value));
   useEffect(() => setV(value == null ? "" : String(value)), [value]);
   if (!onSave) return <span className={clsx(numeric && "block text-right tabular-nums")}>{v || <span className="text-muted/60">—</span>}</span>;
   return (
-    <input
-      className={clsx(
-        "w-full min-w-[90px] rounded-[6px] border border-transparent bg-transparent px-1.5 py-1 text-ink hover:border-line focus:border-brand focus:bg-paper focus:outline-none",
-        numeric && "text-right tabular-nums",
-      )}
+    <AutoCell
+      label={label}
+      numeric={numeric}
+      nowrap={nowrap}
       value={v}
-      onChange={(e) => setV(e.target.value)}
+      onChange={setV}
       onBlur={() => v !== (value == null ? "" : String(value)) && onSave(v)}
-      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      onEnter={(el) => el.blur()}
     />
   );
 }
@@ -165,7 +165,7 @@ export default function DataPage() {
             lines[r._line!] = { ...lines[r._line!], [f.key]: v, _confidence: 1 };
             mutate({ docId: r._doc.id, payload: { [activeTable.key]: { value: lines } } });
           };
-          return <EditableCell value={getValue()} numeric={numeric} onSave={onSave} />;
+          return <EditableCell value={getValue()} numeric={numeric} nowrap={numeric || f.type === "date"} label={f.label} onSave={onSave} />;
         },
         meta: { numeric },
       });
@@ -298,7 +298,7 @@ export default function DataPage() {
                         key={h.id}
                         onClick={h.column.getToggleSortingHandler()}
                         className={clsx(
-                          "cursor-pointer select-none whitespace-nowrap border-b border-line px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-muted hover:text-ink",
+                          "cursor-pointer select-none border-b border-line px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-muted hover:text-ink",
                           numeric && "text-right",
                         )}
                       >

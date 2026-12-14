@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { fmtInt } from "@/lib/format";
 import { Logo } from "./Logo";
 import { LangSwitch } from "./LangSwitch";
+import OcrAssistant from "./OcrAssistant";
 import { t, tk } from "@/lib/i18n";
 
 const NAV = [
@@ -136,11 +137,12 @@ export default function AppLayout() {
         </header>
         {me && me.require_email_verification && !me.user.email_verified && <VerifyBanner email={me.user.email} />}
         <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1320px] px-4 py-8 md:px-8 md:py-10">
+          <div className="mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
             <Outlet />
           </div>
         </main>
       </div>
+      <OcrAssistant />
     </div>
   );
 }

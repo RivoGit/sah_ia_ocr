@@ -38,6 +38,22 @@ docker compose logs -f backend worker
 docker compose down                  # arrêt (les volumes de données sont conservés)
 ```
 
+## Mettre à jour l'application
+
+```powershell
+git pull
+docker compose exec backup backup.sh     # sauvegarde avant mise à jour
+docker compose up -d --build
+```
+
+Les images sont reconstruites ; au démarrage, le backend applique seul les nouvelles migrations et les nouveaux
+modèles prêts à l'emploi. Les données (volumes) et le fichier `.env` sont conservés.
+
+OCR Assistant n'ajoute aucune variable : il utilise `OPENAI_API_KEY`. Pour lire les liens envoyés par les utilisateurs,
+le conteneur `backend` doit pouvoir sortir sur Internet (ports 80 et 443) ; les adresses privées, dont celles des
+autres conteneurs, sont refusées par l'application. Un reverse proxy placé devant doit accepter 45 Mo par envoi et
+480 s de délai de réponse, comme `frontend/nginx.conf`.
+
 ## Secrets à conserver en lieu sûr (gestionnaire de mots de passe)
 
 - `STORAGE_ENCRYPTION_KEY` : clé AES-256 des fichiers importés. **Perdue = fichiers irrécupérables.**

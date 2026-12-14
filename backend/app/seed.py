@@ -30,7 +30,8 @@ PLANS = [
         "price_monthly_cents": 3900, "price_yearly_cents": 38900, "monthly_credits": 2000, "seats": 1,
         "features": {"custom_templates": True, "accurate_mode": True, "api": True, "chatbot": True,
                      "history_days": None, "highlights": ["2 000 crédits / mois", "Mode Précis (double lecture)",
-                                                          "Assistant IA et API (bientôt)", "Tout Starter inclus"]},
+                                                          "OCR Assistant (chat IA)", "API (bientôt)",
+                                                          "Tout Starter inclus"]},
     },
     {
         "code": "business", "name": "Business", "sort_order": 3,
@@ -146,7 +147,7 @@ TEMPLATES = [
             "et le total de la colonne Crédit.\n"
             "Libellé : chaque compte commence par une ligne d'en-tête où le code est suivi de son libellé, "
             "alignés sur la même ligne. Le libellé est tout le texte qui suit le code sur cette ligne. "
-            "Exemple : « F000516 ALENGRIN Benoit » donne code F000516 et libellé ALENGRIN Benoit ; "
+            "Exemple : « F000516 DURANVAL Camille » donne code F000516 et libellé DURANVAL Camille ; "
             "« 40100000 Fournisseur Collectif » donne libellé Fournisseur Collectif. N'utilise jamais le libellé "
             "d'une écriture (Paiement…, Honoraires…) ni « A vérifier » si la ligne d'en-tête est lisible. "
             "Si l'en-tête du compte est sur une page précédente, reprends le libellé tel qu'il y figure ; "
@@ -167,6 +168,49 @@ TEMPLATES = [
             ]),
         ],
         "checks": [],
+    },
+    {
+        "code": "grand_livre_ecritures", "name": "Grand livre comptable écriture", "icon": "book-open",
+        "description": "Détail de chaque écriture : compte, date, libellé, débit et crédit.",
+        "instructions": (
+            "Le document est un Grand Livre comptable avec les colonnes Date, Journal, Folio/Contrepartie, "
+            "Libellé, Lettrage, Débit, Crédit, Solde débit, Solde crédit.\n"
+            "Extrais toutes les écritures, une ligne par écriture (une écriture commence par une date), "
+            "dans l'ordre du document, sans en oublier ni en regrouper, même si deux lignes sont identiques.\n"
+            "Compte : celui de la ligne d'en-tête qui précède l'écriture, code suivi du libellé. "
+            "Exemple : « 51210000 Banque Compte Séparé ». Si l'écriture est dans un compte auxiliaire, "
+            "écris le code du compte collectif, le code auxiliaire puis le nom de l'auxiliaire, sans le libellé "
+            "du compte collectif. Exemple : « 40100000 F000516 DURANVAL Camille ». Si les premières écritures "
+            "d'une page n'ont pas d'en-tête de compte avant elles, laisse le compte vide pour celles-ci.\n"
+            "Libellé : texte complet de l'écriture, y compris ses lignes de suite, réuni sur une seule ligne, "
+            "sans le code journal ni le numéro de folio.\n"
+            "Règles : chaque écriture a soit un débit soit un crédit ; laisse l'autre vide. Utilise uniquement les "
+            "colonnes Débit et Crédit, jamais les colonnes Solde ni Cumul. Repère la colonne par sa position "
+            "horizontale sous son en-tête. Ignore toutes les lignes de totaux (Totaux auxiliaire, Totaux compte, "
+            "Totaux à reporter, Totaux édition). Garde les dates au format JJ/MM/AAAA et les montants tels quels "
+            "(ex : 1 234,56)."
+        ),
+        "fields": [
+            f("societe", "Société", description="Nom seul, première ligne du bloc d'adresse de la page 1 ; jamais une adresse"),
+            f("adresse", "Adresse", description="Lignes de rue du bloc d'adresse de la page 1, sans le nom de la société, "
+                                               "le code postal ni la ville"),
+            f("code_postal", "Code postal"),
+            f("ville", "Ville"),
+            f("periode_debut", "Début de période", "date"),
+            f("periode_fin", "Fin de période", "date"),
+            f("total_debit", "Total débit", "amount", "Ligne « Totaux édition » en fin de document"),
+            f("total_credit", "Total crédit", "amount", "Ligne « Totaux édition » en fin de document"),
+            f("ecritures", "Écritures", "table", required=True, columns=[
+                c("compte", "Compte"), {**c("date", "Date", "date"), "format": "dd/mm/yyyy"}, c("libelle", "Libellé"),
+                c("debit", "Débit", "amount"), c("credit", "Crédit", "amount"),
+            ]),
+        ],
+        "checks": [
+            {"type": "sum_equals", "table": "ecritures", "column": "debit", "target": "total_debit",
+             "label": "Somme des débits = Total débit"},
+            {"type": "sum_equals", "table": "ecritures", "column": "credit", "target": "total_credit",
+             "label": "Somme des crédits = Total crédit"},
+        ],
     },
     {
         "code": "bon_commande", "name": "Bon de commande", "icon": "clipboard-list",

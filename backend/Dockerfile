@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY requirements.txt .
-RUN grep -v '^pytest\|^httpx\|^#' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt && rm /tmp/req.txt
+RUN grep -v '^pytest\|^#' requirements.txt > /tmp/req.txt && pip install -r /tmp/req.txt && rm /tmp/req.txt
 
 COPY . .
 RUN useradd --system --uid 10001 --home-dir /app sahia \

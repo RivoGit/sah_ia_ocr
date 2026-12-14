@@ -30,7 +30,9 @@ def plans() -> dict:
                 "simulated": settings.billing_simulated,
                 "credit_rules": {"native_page": credits.CREDITS_NATIVE_PAGE, "scanned_page": credits.CREDITS_SCANNED_PAGE,
                                  "table_per_page": credits.CREDITS_TABLE_PER_PAGE,
-                                 "accurate_multiplier": credits.ACCURATE_MULTIPLIER}}
+                                 "accurate_multiplier": credits.ACCURATE_MULTIPLIER,
+                                 "assistant_message": credits.CREDITS_ASSISTANT_MESSAGE,
+                                 "assistant_source": credits.CREDITS_ASSISTANT_SOURCE}}
     finally:
         db.close()
 

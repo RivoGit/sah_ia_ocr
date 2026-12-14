@@ -26,6 +26,14 @@ class PageContent:
 
 
 @dataclass
+class Word:
+    text: str
+    x0: float
+    x1: float
+    top: float
+
+
+@dataclass
 class Analysis:
     page_count: int
     native_pages: int
@@ -69,6 +77,12 @@ def read_pages(path: Source) -> list[PageContent]:
             compact = "\n".join(ln for ln in lines if ln.strip())
             pages.append(PageContent(index=i, text=compact, is_native=len(compact.strip()) >= MIN_TEXT_CHARS))
     return pages
+
+
+def read_words(path: Source) -> list[list[Word]]:
+    """Mots de chaque page avec leur position (PDF natif uniquement)."""
+    with _plumber(path) as pdf:
+        return [[Word(w["text"], w["x0"], w["x1"], w["top"]) for w in page.extract_words()] for page in pdf.pages]
 
 
 def render_page_png(path: Source, index: int, zoom: float = 2.0) -> bytes:

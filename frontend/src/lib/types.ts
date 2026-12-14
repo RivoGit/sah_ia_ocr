@@ -115,5 +115,5 @@ export interface PlansResponse {
   plans: Plan[];
   packs: Pack[];
   simulated: boolean;
-  credit_rules: { native_page: number; scanned_page: number; table_per_page: number; accurate_multiplier: number };
+  credit_rules: { native_page: number; scanned_page: number; table_per_page: number; accurate_multiplier: number; assistant_message: number; assistant_source: number };
 }

@@ -1,7 +1,7 @@
 """Reprise déterministe des libellés de compte (grand livre, balance…).
 
 Dans un grand livre, chaque compte commence par une ligne d'en-tête « CODE  Libellé »,
-par exemple « F000516     ALENGRIN     Benoit ». Le libellé est toujours le texte qui suit le code
+par exemple « F000516     DURANVAL     Camille ». Le libellé est toujours le texte qui suit le code
 sur cette ligne. Le modèle d'IA ne la reprend pas toujours, notamment quand le compte commence
 sur une autre page que sa ligne de total. On relit donc le texte natif du PDF pour compléter
 (ou corriger) le libellé de chaque code extrait.
@@ -14,7 +14,7 @@ from app.services.ocr.document_reader import PageContent
 _HEADER = re.compile(r"^(?P<code>(?=[\w.-]*\d)[A-Za-z0-9][\w.-]{2,})\s+(?P<label>\S.*)$")
 _AMOUNT = re.compile(r"\d[\d  .]*,\d{2}\b")
 _DATE = re.compile(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b")
-# Lignes de totaux / reports (et non un libellé qui commence par « Total », ex. « TOTAL ENERGIE »).
+# Lignes de totaux / reports (et non un libellé qui commence par « Total », ex. « TOTAL BUREAU »).
 _NOT_LABEL = re.compile(
     r"^(totaux?\s+(compte|auxiliaire|g[ée]n[ée]ral|classe|journal|de la page|p[ée]riode)\b|totaux?\s*:"
     r"|report\b|[àa] reporter\b|solde\s+(au|[àa]|de fin|final)\b|cumul\b)", re.I)
@@ -46,7 +46,7 @@ def header_labels(pages: list[PageContent]) -> dict[str, str]:
     """Code compte -> libellé, lu sur les lignes d'en-tête du texte natif (première occurrence).
 
     Deux présentations sont reconnues :
-      « F000516     ALENGRIN     Benoit »             (code et libellé sur la même ligne)
+      « F000516     DURANVAL     Camille »             (code et libellé sur la même ligne)
       « Honoraires CONSIG. COMPLEMENTAIRE ET »        (libellé coupé de part et d'autre
       « 62210004 »                                     d'un code seul sur sa ligne)
       « TVX REGARDS »
@@ -88,6 +88,8 @@ def fill_account_labels(data: dict, fields: list[dict], pages: list[PageContent]
         if f.get("type") != "table":
             continue
         keys = [c["key"] for c in f.get("columns", [])]
+        if "date" in keys:  # tableau d'écritures : « libelle » est celui de l'écriture, pas du compte
+            continue
         code_key = next((k for k in CODE_KEYS if k in keys), None)
         label_key = next((k for k in LABEL_KEYS if k in keys), None)
         if code_key and label_key:

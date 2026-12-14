@@ -17,6 +17,7 @@ ni les comptes simples (charges, produits…) ne sont signalés.
 import re
 
 from app.services.ocr.document_reader import PageContent
+from app.services.ocr.ledger import ENTRY_COLUMNS
 
 _AMOUNT_COL = {"amount", "number"}
 
@@ -70,6 +71,8 @@ def assign_row_pages(data: dict, fields: list[dict], pages: list[PageContent]) -
         # colonnes texte d'abord (code, libellé…), montants ensuite
         ordered = [c for c in cols if c.get("type", "text") not in _AMOUNT_COL] + [c for c in cols if c.get("type") in _AMOUNT_COL]
         limit = max(3, n_pages // 2)
+        # écritures comptables : compte, date et libellé se répètent d'une page à l'autre, seul _page est sûr
+        search = [] if ENTRY_COLUMNS <= {c["key"] for c in cols} else texts
         for row in (data.get(f["key"]) or {}).get("value") or []:
             # 1re colonne identifiante trouvée sur peu de pages (code compte, référence…) :
             # on garde toute son étendue, de l'en-tête jusqu'à la ligne de total.
@@ -78,7 +81,7 @@ def assign_row_pages(data: dict, fields: list[dict], pages: list[PageContent]) -
                 v = row.get(c["key"])
                 if v in (None, ""):
                     continue
-                hits = _pages_with(str(v), texts) if texts else []
+                hits = _pages_with(str(v), search) if search else []
                 if hits and len(hits) <= limit:
                     best = hits
                     break
@@ -90,7 +93,7 @@ def assign_row_pages(data: dict, fields: list[dict], pages: list[PageContent]) -
             row.pop("_page", None)
             row.pop("_end_page", None)
             first_val = next((row.get(c["key"]) for c in ordered if row.get(c["key"]) not in (None, "")), None)
-            end = _collective_end_page(str(first_val), texts) if first_val is not None and texts else None
+            end = _collective_end_page(str(first_val), search) if first_val is not None and search else None
             if end is not None:
                 row["_end_page"] = end
             if pages_:
