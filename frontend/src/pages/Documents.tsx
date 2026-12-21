@@ -21,7 +21,7 @@ const FILTERS = [
 
 function Uploader({ templates }: { templates: Template[] }) {
   const qc = useQueryClient();
-  const { me } = useAuth();
+  const { me, isOwner } = useAuth();
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [templateId, setTemplateId] = useState("auto");
@@ -153,7 +153,7 @@ function Uploader({ templates }: { templates: Template[] }) {
         {result && result.insufficient > 0 && (
           <Alert tone="warning">
             {plural(result.insufficient, "{n} document en attente : crédits insuffisants.", "{n} documents en attente : crédits insuffisants.")}{" "}
-            <Link to="/app/billing" className="underline">{t("Recharger")}</Link>
+            {isOwner ? <Link to="/app/billing" className="underline">{t("Recharger")}</Link> : t("Contactez le propriétaire du compte.")}
           </Alert>
         )}
         {result?.rejected.map((r) => (

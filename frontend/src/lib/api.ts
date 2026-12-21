@@ -5,6 +5,29 @@ let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
 const listeners = new Set<(authed: boolean) => void>();
 
+/** Organisation ouverte dans cet onglet : envoyée avec chaque requête, l'API vérifie l'accès à chaque fois. */
+const ORG_KEY = "sahia.organization";
+let organization: string | null = null;
+try {
+  organization = sessionStorage.getItem(ORG_KEY) || localStorage.getItem(ORG_KEY);
+} catch {
+  /* stockage indisponible */
+}
+
+export const getOrganization = () => organization;
+
+export function setOrganization(id: string | null) {
+  organization = id;
+  try {
+    if (id) {
+      sessionStorage.setItem(ORG_KEY, id); // chaque onglet garde la sienne…
+      localStorage.setItem(ORG_KEY, id); // … et un nouvel onglet ouvre la dernière utilisée
+    } else sessionStorage.removeItem(ORG_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 export function onAuthChange(fn: (authed: boolean) => void) {
   listeners.add(fn);
   return () => listeners.delete(fn);
@@ -51,13 +74,14 @@ async function errorMessage(r: Response): Promise<string> {
   return t("Erreur {status}", { status: r.status });
 }
 
-export async function raw(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+export async function raw(path: string, init: RequestInit = {}, retry = true, org = organization): Promise<Response> {
   const headers = new Headers(init.headers);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (org) headers.set("X-Organization-Id", org);
   headers.set("Accept-Language", getLang()); // l'API répond dans la langue choisie
   const r = await fetch(`/api${path}`, { ...init, headers, credentials: "include" });
   if (r.status === 401 && retry && !path.startsWith("/auth/")) {
-    if (await refreshToken()) return raw(path, init, false);
+    if (await refreshToken()) return raw(path, init, false, org); // même organisation, même si l'utilisateur en a changé entre-temps
     setToken(null);
   }
   if (!r.ok) throw new ApiError(r.status, await errorMessage(r));

@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from app.core.config import settings
 from app.core.database import system_session
-from app.models import Document, Job, Plan, Subscription, now_utc
+from app.models import Document, Job, Plan, Subscription, Workspace, now_utc
 from app.services import credits, gdpr
 from app.services.ocr.pipeline import process_document
 
@@ -76,7 +76,7 @@ def recover_stale_jobs() -> None:
                 doc = db.get(Document, job.document_id)
                 if doc:
                     doc.status, doc.error = "failed", "Délai de traitement dépassé"
-                    credits.release(db, job.workspace_id, job.document_id)
+                    credits.release(db, db.get(Workspace, job.workspace_id).account_id, job.document_id)
         db.commit()
     finally:
         db.close()
@@ -97,10 +97,10 @@ def renew_credits() -> None:
                 sub.credits_renew_at = now_utc() + timedelta(days=1)  # paiement en attente : on réessaie demain
                 continue
             plan = db.get(Plan, sub.plan_code)
-            credits.reset_monthly(db, sub.workspace_id, plan.monthly_credits, plan.name)
+            credits.reset_monthly(db, sub.account_id, plan.monthly_credits, plan.name)
             while sub.credits_renew_at <= now_utc():
                 sub.credits_renew_at = sub.credits_renew_at + relativedelta(months=1)
-            log.info("Crédits renouvelés : workspace %s (%s)", sub.workspace_id, plan.code)
+            log.info("Crédits renouvelés : compte %s (%s)", sub.account_id, plan.code)
         db.commit()
     finally:
         db.close()

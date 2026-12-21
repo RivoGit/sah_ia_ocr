@@ -99,6 +99,22 @@ def reset_email(url: str) -> tuple[str, str, str]:
     )
 
 
+def invitation_email(name: str, owner: str, url: str) -> tuple[str, str, str]:
+    hello_fr, hello_en = (f"Bonjour {name}," if name else "Bonjour,"), (f"Hello {name}," if name else "Hello,")
+    return _compose(
+        {"subject": f"{owner} vous invite sur SAH-IA OCR", "title": "Votre accès à SAH-IA OCR",
+         "paragraphs": [hello_fr, f"{owner} vous a créé un accès à SAH-IA OCR pour travailler sur ses documents.",
+                        "Choisissez votre mot de passe avec le lien ci-dessous pour activer votre compte."],
+         "button": ("Activer mon compte", url),
+         "footer": "Ce lien est valable 7 jours et ne sert qu'une fois. Si vous ne connaissez pas l'expéditeur, ignorez ce message."},
+        {"subject": f"{owner} invited you to SAH-IA OCR", "title": "Your access to SAH-IA OCR",
+         "paragraphs": [hello_en, f"{owner} created an access to SAH-IA OCR for you to work on their documents.",
+                        "Choose your password with the link below to activate your account."],
+         "button": ("Activate my account", url),
+         "footer": "This link is valid for 7 days and can be used once. If you do not know the sender, ignore this message."},
+    )
+
+
 def password_changed_email() -> tuple[str, str, str]:
     return _compose(
         {"subject": "Votre mot de passe a été modifié", "title": "Mot de passe modifié",

@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Copy, Lock, Pencil, Plus, Shapes, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Copy, Lock, Pencil, Plus, Shapes, Table2, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Column, Field, FieldType, Template } from "@/lib/types";
@@ -190,8 +190,44 @@ export function TemplateEditor({ draft, onClose, onSaved, endpoint = "/templates
   );
 }
 
+/** Copie d'un modèle personnalisé vers une autre organisation de l'utilisateur. */
+function CopyToOrganization({ tpl, onClose }: { tpl: Template; onClose: () => void }) {
+  const { me } = useAuth();
+  const others = (me?.organizations || []).filter((o) => o.id !== me?.workspace?.id);
+  const [target, setTarget] = useState(others[0]?.id || "");
+  const copy = useMutation({
+    mutationFn: () => api<{ organization: string }>(`/templates/${tpl.id}/copy`, { method: "POST", json: { organization_id: target } }),
+  });
+  return (
+    <Modal open onClose={onClose} title={t("Copier « {name} »", { name: tpl.name })}>
+      {copy.isSuccess ? (
+        <Alert tone="success">{t("Modèle copié dans « {name} ». Les deux modèles sont indépendants.", { name: copy.data.organization })}</Alert>
+      ) : (
+        <div className="space-y-4">
+          {copy.isError && <Alert tone="error">{(copy.error as Error).message}</Alert>}
+          <div>
+            <label className="label" htmlFor="copy-org">{t("Vers l'organisation")}</label>
+            <select id="copy-org" className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+              {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button className="btn-secondary" onClick={onClose}>{t("Annuler")}</button>
+            <button className="btn-primary" disabled={!target || copy.isPending} onClick={() => copy.mutate()}>
+              {copy.isPending && <Spinner />} {t("Copier")}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 function TemplateCard({ tpl, canCustomize, onEdit }: { tpl: Template; canCustomize: boolean; onEdit: (tpl: Template) => void }) {
   const qc = useQueryClient();
+  const { me } = useAuth();
+  const canCopy = !!me?.plan.features?.organizations && me.organizations.length > 1;
+  const [copying, setCopying] = useState(false);
   const [open, setOpen] = useState(false);
   const dup = useMutation({
     mutationFn: () => api<Template>(`/templates/${tpl.id}/duplicate`, { method: "POST" }),
@@ -253,18 +289,24 @@ function TemplateCard({ tpl, canCustomize, onEdit }: { tpl: Template; canCustomi
             <button className="btn-ghost btn-sm" onClick={() => dup.mutate()}>
               <Copy className="h-3.5 w-3.5" /> {t("Dupliquer")}
             </button>
+            {canCopy && (
+              <button className="btn-ghost btn-sm" onClick={() => setCopying(true)} title={t("Copier vers une autre organisation")} aria-label={t("Copier vers une autre organisation")}>
+                <Building2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button className="btn-ghost btn-sm ml-auto hover:text-flare" onClick={() => confirm(t("Supprimer le modèle « {name} » ?", { name: tpl.name })) && del.mutate()}>
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </>
         )}
       </div>
+      {copying && <CopyToOrganization tpl={tpl} onClose={() => setCopying(false)} />}
     </div>
   );
 }
 
 export default function Templates() {
-  const { me } = useAuth();
+  const { me, isOwner } = useAuth();
   const { data, isLoading } = useQuery({ queryKey: ["templates"], queryFn: () => api<Template[]>("/templates") });
   const [editing, setEditing] = useState<Draft | null>(null);
   const canCustomize = !!me?.plan.features?.custom_templates;
@@ -293,7 +335,7 @@ export default function Templates() {
         <div className="mb-6">
           <Alert tone="info">
             {t("Les modèles personnalisés sont inclus à partir du plan Starter.")}{" "}
-            <Link to="/app/billing" className="link">{t("Voir les plans")}</Link>
+            {isOwner && <Link to="/app/billing" className="link">{t("Voir les plans")}</Link>}
           </Alert>
         </div>
       )}

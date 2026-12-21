@@ -21,7 +21,7 @@ interface Summary {
   };
   plan: Plan;
   credits: Credits;
-  ledger: { id: number; amount: number; bucket: string; kind: string; description: string; created_at: string }[];
+  ledger: { id: number; amount: number; bucket: string; kind: string; description: string; organization: string | null; user: string | null; created_at: string }[];
   payments: { id: string; provider: string; description: string; amount_cents: number; currency: string; credits: number; created_at: string }[];
   simulated: boolean;
 }
@@ -83,6 +83,17 @@ export default function Billing() {
   const s = summary.data;
   const p = plans.data;
   const paid = s.subscription.plan_code !== "free";
+  const hasOrganizations = !!s.plan.features?.organizations;
+  const freeWarning = hasOrganizations
+    ? t("Au retour au plan Gratuit : les documents de plus de 30 jours sont effacés dans toutes vos organisations, les utilisateurs ajoutés n'ont plus accès et seule la première organisation reste modifiable. Exportez vos données avant si besoin.")
+    : t("Au retour au plan Gratuit, les documents de plus de 30 jours sont effacés. Exportez vos données avant si besoin.");
+  /** Passage à un plan qui réduit les organisations ou les utilisateurs : on prévient avant. */
+  const confirmPlan = (plan: Plan) =>
+    !hasOrganizations ||
+    (!plan.features?.organizations
+      ? confirm(t("Avec le plan {name}, les utilisateurs ajoutés n'auront plus accès et seule votre première organisation restera modifiable ; les autres passeront en lecture seule. Rien n'est supprimé. Continuer ?", { name: plan.name }))
+      : plan.seats >= s.plan.seats ||
+        confirm(t("Le plan {name} est limité à {n} utilisateurs, vous compris : au-delà, les derniers ajoutés seront bloqués. Continuer ?", { name: plan.name, n: plan.seats })));
 
   return (
     <div>
@@ -96,7 +107,7 @@ export default function Billing() {
               <CreditCard className="h-4 w-4" /> {t("Gérer le paiement et les factures")}
             </button>
           ) : paid && s.subscription.provider === "simulated" && s.subscription.status === "active" ? (
-            <button className="btn-ghost" onClick={() => confirm(t("Résilier l'abonnement ?")) && cancel.mutate()}>
+            <button className="btn-ghost" onClick={() => confirm(`${t("Résilier l'abonnement ?")}\n\n${freeWarning}`) && cancel.mutate()}>
               {t("Résilier")}
             </button>
           ) : null
@@ -135,9 +146,13 @@ export default function Billing() {
           <Alert tone="warning">
             {s.subscription.status === "past_due"
               ? t("Le dernier paiement a échoué : mettez à jour votre moyen de paiement pour continuer à recevoir vos crédits.")
-              : t("Abonnement résilié : vous repasserez au plan Gratuit au prochain renouvellement.")}
+              : `${t("Abonnement résilié : vous repasserez au plan Gratuit au prochain renouvellement.")} ${freeWarning}`}
           </Alert>
         </div>
+      )}
+
+      {paid && s.subscription.provider === "stripe" && s.subscription.status === "active" && (
+        <p className="mt-4 text-xs text-muted">{t("Avant de résilier :")} {freeWarning}</p>
       )}
 
       <h2 className="mb-5 mt-12 text-center text-3xl">{t("Changer de plan")}</h2>
@@ -154,7 +169,7 @@ export default function Billing() {
             <button
               className={clsx(plan.code === "pro" ? "btn-primary" : "btn-secondary", "w-full")}
               disabled={checkout.isPending || (plan.code === s.subscription.plan_code && interval === s.subscription.interval && s.subscription.status === "active")}
-              onClick={() => checkout.mutate({ kind: "plan", code: plan.code, interval })}
+              onClick={() => confirmPlan(plan) && checkout.mutate({ kind: "plan", code: plan.code, interval })}
             >
               {plan.code === s.subscription.plan_code && interval === s.subscription.interval && s.subscription.status === "active"
                 ? t("Plan actuel")
@@ -194,6 +209,7 @@ export default function Billing() {
                   <div className="truncate text-ink">{e.description}</div>
                   <div className="text-xs text-muted">
                     {fmtDate(e.created_at, true)} · {e.bucket === "pack" ? t("pack") : t("mensuel")}
+                    {[e.organization, e.user].filter(Boolean).map((x) => ` · ${x}`)}
                   </div>
                 </div>
                 <span className={clsx("shrink-0 tabular-nums font-medium", e.amount > 0 ? "text-ok" : "text-ink-soft")}>

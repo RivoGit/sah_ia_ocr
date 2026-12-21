@@ -49,6 +49,11 @@ docker compose up -d --build
 Les images sont reconstruites ; au démarrage, le backend applique seul les nouvelles migrations et les nouveaux
 modèles prêts à l'emploi. Les données (volumes) et le fichier `.env` sont conservés.
 
+**Organisations et utilisateurs (migration `0005_organizations`)** : elle s'applique seule, sans nouvelle variable. Chaque
+espace existant devient la première organisation de son compte ; abonnement, crédits et paiements sont conservés. Faire la
+sauvegarde ci-dessus avant : le retour en arrière est refusé dès qu'une deuxième organisation ou un utilisateur est ajouté.
+Les invitations partent par e-mail si `SMTP_HOST` est renseigné ; sinon le propriétaire transmet lui-même le lien.
+
 OCR Assistant n'ajoute aucune variable : il utilise `OPENAI_API_KEY`. Pour lire les liens envoyés par les utilisateurs,
 le conteneur `backend` doit pouvoir sortir sur Internet (ports 80 et 443) ; les adresses privées, dont celles des
 autres conteneurs, sont refusées par l'application. Un reverse proxy placé devant doit accepter 45 Mo par envoi et

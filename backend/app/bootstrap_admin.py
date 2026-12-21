@@ -69,18 +69,18 @@ def main() -> int:
 
         user = accounts.find_user(db, email)
         if user is None:
-            user, ws_id = accounts.create_account(db, email, password, "Administrateur", "Sahaza Group",
+            user, account_id = accounts.create_account(db, email, password, "Administrateur", "Sahaza Group",
                                                   is_superadmin=True)
         else:  # compte client existant avec cette adresse : promu, mot de passe inchangé
             user.is_superadmin, user.is_active = True, True
-            ws_id = accounts.user_workspace_id(db, user.id)
+            account_id = accounts.user_account_id(db, user.id)
         user.email_verified_at = user.email_verified_at or now_utc()
-        scope_session(db, ws_id, bypass=True)
+        scope_session(db, None, account_id, bypass=True)
         if plan != "free":
-            billing.apply_plan(db, ws_id, plan, "month", "admin")
+            billing.apply_plan(db, account_id, plan, "month", "admin")
         amount = int(os.environ.get("ADMIN_CREDITS", "10000"))
         if amount > 0:
-            credits.grant(db, ws_id, amount, "pack", "bonus", "Crédits de développement (administrateur)",
+            credits.grant(db, account_id, amount, "pack", "bonus", "Crédits de développement (administrateur)",
                           expires_at=now_utc() + relativedelta(months=12))
         db.commit()
         print(f"Compte administrateur créé : {email} (plan {plan}, {amount} crédits).")

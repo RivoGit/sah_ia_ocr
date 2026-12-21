@@ -9,7 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field, ValidationError
 
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import Ctx, get_ctx, writable
 from app.api.templates import TemplateIn, _clean_fields
 from app.core.ratelimit import ASSISTANT_PER_USER, enforce
 from app.i18n import get_lang
@@ -18,7 +18,7 @@ from app.services import credits
 from app.services.assistant import chat, links, sources
 from app.services.ocr.llm import UsageTracker
 
-router = APIRouter(prefix="/assistant", tags=["assistant"])
+router = APIRouter(prefix="/assistant", tags=["assistant"], dependencies=[Depends(writable)])
 log = logging.getLogger("sahia.assistant")
 
 FEATURE = "chatbot"
@@ -103,7 +103,7 @@ def send(payload: str = Form(max_length=200_000), files: list[UploadFile] = File
 
     # crédits réservés avant tout traitement, débités seulement si une réponse est rendue
     cost, message_id = credits.assistant_credits(len(files) + len(urls)), uuid.uuid4()
-    if not credits.reserve(ctx.db, ctx.workspace_id, message_id, cost):
+    if not credits.reserve(ctx.db, ctx.account_id, message_id, cost):
         ctx.db.rollback()
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, f"Crédits insuffisants : {cost} crédits nécessaires")
     ctx.db.commit()  # rend la connexion pendant la lecture des liens et l'appel à l'IA
@@ -116,7 +116,8 @@ def send(payload: str = Form(max_length=200_000), files: list[UploadFile] = File
         draft = clean_draft(answer.get("template")) if answer.get("action") != "none" else None
         if answer.get("action") != "none" and draft is None:
             raise ValueError("modèle proposé inutilisable")
-        credits.settle(ctx.db, ctx.workspace_id, message_id, cost, "OCR Assistant")
+        credits.settle(ctx.db, ctx.account_id, message_id, cost, "OCR Assistant",
+                       workspace_id=ctx.workspace_id, user_id=ctx.user.id)
         charged = True
     except sources.SourceError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
@@ -126,7 +127,7 @@ def send(payload: str = Form(max_length=200_000), files: list[UploadFile] = File
     finally:
         if not charged:
             ctx.db.rollback()
-            credits.release(ctx.db, ctx.workspace_id, message_id)
+            credits.release(ctx.db, ctx.account_id, message_id)
         for u in tracker.items:  # coût réel, même en cas d'échec
             ctx.db.add(LlmUsage(workspace_id=ctx.workspace_id, model=u.model, purpose=u.purpose,
                                 prompt_tokens=u.prompt_tokens, completion_tokens=u.completion_tokens, cost_usd=u.cost_usd))
@@ -140,5 +141,5 @@ def send(payload: str = Form(max_length=200_000), files: list[UploadFile] = File
         "notes": (answer.get("notes") or "")[:6000],
         "sources": [{"name": s.name, "kind": s.kind} for s in read],
         "credits_charged": cost,
-        "credits": credits.balances(ctx.db, ctx.workspace_id),
+        "credits": credits.balances(ctx.db, ctx.account_id),
     }

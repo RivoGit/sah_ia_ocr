@@ -1,4 +1,4 @@
-"""Jetons à usage unique envoyés par e-mail (vérification d'adresse, mot de passe oublié)."""
+"""Jetons à usage unique envoyés par e-mail (vérification d'adresse, mot de passe oublié, invitation)."""
 import secrets
 from datetime import timedelta
 
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import User, UserToken, now_utc
 from app.services.sessions import token_hash
 
-TTL = {"verify_email": timedelta(days=3), "reset_password": timedelta(hours=1)}
+TTL = {"verify_email": timedelta(days=3), "reset_password": timedelta(hours=1), "invite": timedelta(days=7)}
 
 
 def issue(db: Session, user: User, kind: str) -> str:
@@ -28,5 +28,14 @@ def consume(db: Session, raw: str, kind: str) -> User | None:
     if tok is None or tok.used_at is not None or tok.expires_at <= now_utc():
         return None
     tok.used_at = now_utc()
+    user = db.get(User, tok.user_id)
+    return user if user and user.is_active else None
+
+
+def peek(db: Session, raw: str, kind: str) -> User | None:
+    """Utilisateur d'un jeton encore valable, sans l'utiliser."""
+    tok = db.scalar(select(UserToken).where(UserToken.token_hash == token_hash(raw or ""), UserToken.kind == kind))
+    if tok is None or tok.used_at is not None or tok.expires_at <= now_utc():
+        return None
     user = db.get(User, tok.user_id)
     return user if user and user.is_active else None

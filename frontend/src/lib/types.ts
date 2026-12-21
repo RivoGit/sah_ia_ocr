@@ -84,9 +84,19 @@ export interface Credits {
   available: number;
 }
 
+export interface OrganizationRef {
+  id: string;
+  name: string;
+  read_only: boolean;
+}
+
 export interface Me {
   user: { id: string; email: string; full_name: string; is_superadmin: boolean; email_verified: boolean };
-  workspace: { id: string; name: string; role: string };
+  /** can_manage : page « Organisations » ; blocked : raison pour laquelle l'utilisateur n'a plus accès aux organisations. */
+  account: { role: "owner" | "member"; can_manage: boolean; blocked: string | null };
+  /** Organisation ouverte ; null si l'utilisateur n'en a aucune. */
+  workspace: OrganizationRef | null;
+  organizations: OrganizationRef[];
   plan: { code: string; name: string; features: Record<string, unknown> };
   credits: Credits;
   require_email_verification: boolean;

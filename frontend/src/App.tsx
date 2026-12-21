@@ -4,7 +4,7 @@ import { useAuth } from "./lib/auth";
 import { Spinner } from "./components/ui";
 import AppLayout from "./components/AppLayout";
 import Landing from "./pages/Landing";
-import { ForgotPassword, Login, Register, ResetPassword, VerifyEmail } from "./pages/Auth";
+import { AcceptInvitation, ForgotPassword, Login, Register, ResetPassword, VerifyEmail } from "./pages/Auth";
 import Account from "./pages/Account";
 import Privacy from "./pages/Privacy";
 import AdminAudit from "./pages/admin/Audit";
@@ -13,6 +13,7 @@ import Documents from "./pages/Documents";
 import DocumentReview from "./pages/DocumentReview";
 import DataPage from "./pages/Data";
 import Templates from "./pages/Templates";
+import Organizations from "./pages/Organizations";
 import Billing from "./pages/Billing";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminOverview from "./pages/admin/Overview";
@@ -47,6 +48,7 @@ export default function App() {
       <Route path="/forgot-password" element={<PublicOnly><ForgotPassword /></PublicOnly>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/invitation" element={<AcceptInvitation />} />
       <Route path="/confidentialite" element={<Privacy />} />
       <Route path="/privacy" element={<Privacy />} />
       <Route
@@ -62,6 +64,7 @@ export default function App() {
         <Route path="documents/:id" element={<DocumentReview />} />
         <Route path="data" element={<DataPage />} />
         <Route path="templates" element={<Templates />} />
+        <Route path="organizations" element={<Organizations />} />
         <Route path="billing" element={<Billing />} />
         <Route path="account" element={<Account />} />
         <Route path="admin" element={<AdminLayout />}>

@@ -1,10 +1,10 @@
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import AccountCtx, get_account_ctx, organization_of, parse_organization
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.ratelimit import (
@@ -19,8 +19,8 @@ from app.core.ratelimit import (
 )
 from app.core.security import create_access_token, hash_password, verify_password
 from app.i18n import tr
-from app.models import User, UserSession, Workspace, now_utc
-from app.services import accounts, audit, credits, mailer, sessions, tokens
+from app.models import User, UserSession, now_utc
+from app.services import accounts, audit, credits, mailer, organizations, sessions, tokens
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 REFRESH_COOKIE = "sahia_refresh"
@@ -96,13 +96,13 @@ def register(body: RegisterIn, request: Request, response: Response, background:
              db: Session = Depends(get_db)) -> dict:
     enforce(f"register:{client_ip(request)}", REGISTER_PER_IP)
     try:
-        user, ws_id = accounts.create_account(db, body.email, body.password, body.full_name, body.company)
+        user, _ = accounts.create_account(db, body.email, body.password, body.full_name, body.company)
     except accounts.AccountExists as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "Un compte existe déjà avec cet e-mail") from exc
     session, raw = sessions.create(db, user)
     _send_verification(background, db, user)
     db.commit()
-    audit.record("auth.register", actor=user, workspace_id=ws_id, target_type="user", target_id=user.id)
+    audit.record("auth.register", actor=user, target_type="user", target_id=user.id)
     return _issue(response, user, session, raw)
 
 
@@ -166,14 +166,14 @@ def logout(response: Response, sahia_refresh: str | None = Cookie(default=None),
 
 
 @router.get("/sessions")
-def list_sessions(ctx: Ctx = Depends(get_ctx)) -> list[dict]:
+def list_sessions(ctx: AccountCtx = Depends(get_account_ctx)) -> list[dict]:
     return [{"id": str(s.id), "current": s.id == ctx.session_id, "ip": s.ip, "user_agent": s.user_agent,
              "created_at": s.created_at.isoformat(), "last_used_at": s.last_used_at.isoformat()}
             for s in sessions.active_sessions(ctx.db, ctx.user.id)]
 
 
 @router.delete("/sessions/{session_id}")
-def revoke_session(session_id: str, ctx: Ctx = Depends(get_ctx)) -> dict:
+def revoke_session(session_id: str, ctx: AccountCtx = Depends(get_account_ctx)) -> dict:
     s = next((s for s in sessions.active_sessions(ctx.db, ctx.user.id) if str(s.id) == session_id), None)
     if s is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Session introuvable")
@@ -184,7 +184,7 @@ def revoke_session(session_id: str, ctx: Ctx = Depends(get_ctx)) -> dict:
 
 
 @router.post("/logout-all")
-def logout_all(scope: Literal["others", "all"] = "others", ctx: Ctx = Depends(get_ctx)) -> dict:
+def logout_all(scope: Literal["others", "all"] = "others", ctx: AccountCtx = Depends(get_account_ctx)) -> dict:
     """Ferme les autres sessions (par défaut) ou toutes, y compris celle-ci."""
     n = sessions.revoke_all(ctx.db, ctx.user.id, "logout_all", except_id=ctx.session_id if scope == "others" else None)
     ctx.db.commit()
@@ -196,7 +196,7 @@ def logout_all(scope: Literal["others", "all"] = "others", ctx: Ctx = Depends(ge
 # ---------------------------------------------------------------- mot de passe
 
 @router.post("/change-password")
-def change_password(body: ChangePasswordIn, background: BackgroundTasks, ctx: Ctx = Depends(get_ctx)) -> dict:
+def change_password(body: ChangePasswordIn, background: BackgroundTasks, ctx: AccountCtx = Depends(get_account_ctx)) -> dict:
     enforce(f"change-password:{ctx.user.id}", LOGIN_FAILS_PER_EMAIL)
     if not verify_password(body.current_password, ctx.user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mot de passe actuel incorrect")
@@ -234,11 +234,51 @@ def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db
     user.password_hash = hash_password(body.password)
     if user.email_verified_at is None:
         user.email_verified_at = now_utc()  # le lien reçu par e-mail prouve l'adresse
+    organizations.mark_joined(db, user.id)
     n = sessions.revoke_all(db, user.id, "password_reset")
     db.commit()
     limiter.reset(f"login-fail:{user.email.lower()}")
     audit.record("auth.password_reset", actor=user, target_type="user", target_id=user.id, details={"sessions_closed": n})
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- invitation d'un utilisateur par le propriétaire d'un compte
+
+INVITE_INVALID = "Invitation invalide ou expirée : demandez un nouveau lien au propriétaire du compte"
+
+
+class AcceptIn(TokenIn):
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str = Field(default="", max_length=160)
+
+
+@router.post("/invitation")
+def invitation_info(body: TokenIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """Ce que montre la page d'activation : l'adresse qui servira à se connecter et qui invite."""
+    enforce(f"token:{client_ip(request)}", TOKEN_PER_IP)
+    user = tokens.peek(db, body.token, "invite")
+    account_id = accounts.user_account_id(db, user.id) if user else None
+    if account_id is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, INVITE_INVALID)
+    owner = organizations.owner_of(db, account_id)
+    return {"email": user.email, "full_name": user.full_name, "invited_by": owner.full_name or owner.email}
+
+
+@router.post("/accept-invite")
+def accept_invite(body: AcceptIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    enforce(f"token:{client_ip(request)}", TOKEN_PER_IP)
+    user = tokens.consume(db, body.token, "invite")
+    if user is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, INVITE_INVALID)
+    user.password_hash = hash_password(body.password)
+    if body.full_name.strip():
+        user.full_name = body.full_name.strip()
+    user.email_verified_at = user.email_verified_at or now_utc()
+    organizations.mark_joined(db, user.id)
+    session, raw = sessions.create(db, user)
+    db.commit()
+    audit.record("auth.invite_accepted", actor=user, target_type="user", target_id=user.id)
+    return _issue(response, user, session, raw)
 
 
 # ---------------------------------------------------------------- vérification de l'adresse e-mail
@@ -257,7 +297,7 @@ def verify_email(body: TokenIn, request: Request, db: Session = Depends(get_db))
 
 
 @router.post("/resend-verification")
-def resend_verification(background: BackgroundTasks, ctx: Ctx = Depends(get_ctx)) -> dict:
+def resend_verification(background: BackgroundTasks, ctx: AccountCtx = Depends(get_account_ctx)) -> dict:
     if ctx.user.email_verified_at is not None:
         return {"ok": True, "already_verified": True}
     enforce(f"resend:{ctx.user.id}", RESEND_PER_USER)
@@ -267,15 +307,25 @@ def resend_verification(background: BackgroundTasks, ctx: Ctx = Depends(get_ctx)
 
 
 @router.get("/me")
-def me(ctx: Ctx = Depends(get_ctx)) -> dict:
-    ws = ctx.db.get(Workspace, ctx.workspace_id)
-    plan = ctx.plan()
+def me(ctx: AccountCtx = Depends(get_account_ctx), x_organization_id: str | None = Header(default=None)) -> dict:
+    """Profil, compte et organisations visibles. Répond aussi à un utilisateur bloqué, pour lui expliquer pourquoi."""
+    db, plan = ctx.db, ctx.plan()
+    blocked = organizations.blocked_reason(db, ctx.member, plan)
+    visible = [] if blocked else organizations.visible_to(db, ctx.member)
+    # organisation demandée si elle est toujours accessible, sinon la première : l'interface suit cette réponse
+    ws = None if blocked else organization_of(ctx, parse_organization(x_organization_id)) or next(iter(visible), None)
+    read_only = {w.id for w in visible if organizations.is_read_only(db, w, plan)}
     return {
         "user": {"id": str(ctx.user.id), "email": ctx.user.email, "full_name": ctx.user.full_name,
                  "is_superadmin": ctx.user.is_superadmin, "email_verified": ctx.user.email_verified_at is not None},
-        "workspace": {"id": str(ws.id), "name": ws.name, "role": ctx.role},
+        # gestion : avec la fonctionnalité, et encore après un retour à un plan inférieur s'il reste un tri à faire
+        "account": {"role": ctx.member.role, "blocked": tr(blocked) if blocked else None,
+                    "can_manage": ctx.is_owner and (organizations.enabled(plan) or len(visible) > 1
+                                                    or len(organizations.members(db, ctx.account_id)) > 1)},
+        "workspace": {"id": str(ws.id), "name": ws.name, "read_only": ws.id in read_only} if ws else None,
+        "organizations": [{"id": str(w.id), "name": w.name, "read_only": w.id in read_only} for w in visible],
         "plan": {"code": plan.code, "name": tr(plan.name), "features": plan.features},
-        "credits": credits.balances(ctx.db, ctx.workspace_id),
+        "credits": credits.balances(db, ctx.account_id),
         "require_email_verification": settings.email_verification_enforced,
     }
 

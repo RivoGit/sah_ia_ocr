@@ -9,7 +9,7 @@ export interface PrivacySection {
   items?: string[];
 }
 
-export const PRIVACY_UPDATED = "2026-12-14";
+export const PRIVACY_UPDATED = "2026-12-21";
 export const PRIVACY_CONTACT = "contact@sahaza-group.com";
 
 export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sections: PrivacySection[] }> = {
@@ -30,6 +30,7 @@ export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sectio
         items: [
           "Compte : nom, adresse e-mail, entreprise, mot de passe (stocké sous forme d'empreinte Argon2, jamais en clair).",
           "Documents importés et données extraites, y compris vos corrections.",
+          "Utilisateurs ajoutés par le propriétaire d'un compte (plans Pro et Business) : nom, adresse e-mail et organisations autorisées. Le propriétaire voit tous les documents de ses organisations ; un utilisateur ne voit que celles qui lui sont attribuées.",
           "Crédits, abonnement et paiements (les données de carte bancaire sont traitées par le prestataire de paiement, jamais par nous).",
           "Sécurité : sessions de connexion, adresse IP, navigateur, journal des actions sensibles (connexions, exports, suppressions).",
         ],
@@ -103,6 +104,7 @@ export const PRIVACY: Record<"fr" | "en", { title: string; intro: string; sectio
         items: [
           "Account: name, email address, company, password (stored as an Argon2 hash, never in plain text).",
           "Uploaded documents and extracted data, including your corrections.",
+          "Users added by the owner of an account (Pro and Business plans): name, email address and allowed organizations. The owner sees every document in their organizations; a user only sees the organizations assigned to them.",
           "Credits, subscription and payments (card details are handled by the payment provider, never by us).",
           "Security: sign-in sessions, IP address, browser, log of sensitive actions (sign-ins, exports, deletions).",
         ],

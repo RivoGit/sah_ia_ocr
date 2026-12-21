@@ -1,4 +1,4 @@
-"""Back-office super-administrateur : pilotage complet de l'application (tous les workspaces)."""
+"""Back-office super-administrateur : pilotage complet de l'application (toutes les organisations)."""
 import uuid
 from datetime import timedelta
 from typing import Literal
@@ -14,6 +14,7 @@ from app.api.templates import TemplateIn, _clean_fields, slugify
 from app.core.database import get_db, scope_session
 from app.core.security import hash_password
 from app.models import (
+    AccountMember,
     AuditLog,
     CreditLedger,
     Document,
@@ -23,12 +24,10 @@ from app.models import (
     Subscription,
     Template,
     User,
-    Workspace,
-    WorkspaceMember,
     now_utc,
 )
 from app.core.config import settings
-from app.services import audit, billing, credits, sessions, tokens
+from app.services import audit, billing, credits, organizations, sessions, tokens
 from app.i18n import tr
 from app.services.audit import ACTIONS
 
@@ -45,16 +44,25 @@ def get_admin(creds=Depends(bearer), db: Session = Depends(get_db)) -> Admin:
     if not user.is_superadmin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Réservé aux administrateurs")
     db.commit()
-    scope_session(db, None, bypass=True)  # vue transverse sur tous les workspaces
+    scope_session(db, None, bypass=True)  # vue transverse sur toutes les organisations
     return Admin(db, user)
 
 
-def _ws_of(db: Session, user_id: uuid.UUID) -> uuid.UUID:
-    ws = db.scalar(select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)
-                   .order_by(WorkspaceMember.created_at))
-    if ws is None:
+def _account_of(db: Session, user_id: uuid.UUID) -> AccountMember:
+    member = db.get(AccountMember, user_id)
+    if member is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Utilisateur sans espace de travail")
-    return ws
+    return member
+
+
+def _billed_account(db: Session, user_id: uuid.UUID) -> uuid.UUID:
+    """Compte dont on ajuste le plan ou les crédits : sur la fiche du propriétaire seulement."""
+    member = _account_of(db, _get_user(db, user_id).id)
+    if member.role != "owner":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            f"Cet utilisateur dépend du compte de {organizations.owner_of(db, member.account_id).email} : "
+                            "faites ce changement sur la fiche du propriétaire")
+    return member.account_id
 
 
 def _get_user(db: Session, user_id: uuid.UUID) -> User:
@@ -124,18 +132,22 @@ def overview(a: Admin = Depends(get_admin)) -> dict:
 # ---------------------------------------------------------------- utilisateurs
 
 def _user_row(db: Session, u: User) -> dict:
-    ws_id = db.scalar(select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == u.id))
-    sub = db.scalar(select(Subscription).where(Subscription.workspace_id == ws_id)) if ws_id else None
-    ws = db.get(Workspace, ws_id) if ws_id else None
+    member = db.get(AccountMember, u.id)
+    account_id = member.account_id if member else None
+    sub = db.scalar(select(Subscription).where(Subscription.account_id == account_id)) if member else None
+    orgs = organizations.visible_to(db, member) if member else []
     return {
         "id": str(u.id), "email": u.email, "full_name": u.full_name, "is_active": u.is_active,
         "is_superadmin": u.is_superadmin, "created_at": u.created_at.isoformat(),
         "email_verified": u.email_verified_at is not None,
-        "workspace": {"id": str(ws.id), "name": ws.name} if ws else None,
+        "role": member.role if member else None,
+        "owner_email": organizations.owner_of(db, account_id).email if member and member.role != "owner" else None,
+        "organizations": [{"id": str(w.id), "name": w.name} for w in orgs],
         "plan_code": sub.plan_code if sub else None, "subscription_status": sub.status if sub else None,
         "provider": sub.provider if sub else None,
-        "credits": credits.balances(db, ws_id) if ws_id else None,
-        "documents": db.scalar(select(func.count()).select_from(Document).where(Document.workspace_id == ws_id)) if ws_id else 0,
+        "credits": credits.balances(db, account_id) if member else None,
+        "documents": db.scalar(select(func.count()).select_from(Document)
+                               .where(Document.workspace_id.in_([w.id for w in orgs]))) if orgs else 0,
     }
 
 
@@ -153,19 +165,24 @@ def list_users(q: str | None = None, limit: int = 100, offset: int = 0, a: Admin
 def user_detail(user_id: uuid.UUID, a: Admin = Depends(get_admin)) -> dict:
     db = a.db
     u = _get_user(db, user_id)
-    ws_id = _ws_of(db, u.id)
-    ledger = db.scalars(select(CreditLedger).where(CreditLedger.workspace_id == ws_id)
+    member = _account_of(db, u.id)
+    account_id, ws_ids = member.account_id, [w.id for w in organizations.visible_to(db, member)]
+    ledger = db.scalars(select(CreditLedger).where(CreditLedger.account_id == account_id)
                         .order_by(CreditLedger.created_at.desc()).limit(60)).all()
     docs = db.execute(select(Document, Template).outerjoin(Template, Template.id == Document.template_id)
-                      .where(Document.workspace_id == ws_id).order_by(Document.created_at.desc()).limit(30)).all()
-    payments = db.scalars(select(Payment).where(Payment.workspace_id == ws_id).order_by(Payment.created_at.desc()).limit(30)).all()
-    cost = db.scalar(select(func.coalesce(func.sum(LlmUsage.cost_usd), 0)).where(LlmUsage.workspace_id == ws_id))
-    sub = billing.ensure_subscription(db, ws_id)
+                      .where(Document.workspace_id.in_(ws_ids)).order_by(Document.created_at.desc()).limit(30)).all()
+    payments = db.scalars(select(Payment).where(Payment.account_id == account_id).order_by(Payment.created_at.desc()).limit(30)).all()
+    cost = db.scalar(select(func.coalesce(func.sum(LlmUsage.cost_usd), 0)).where(LlmUsage.workspace_id.in_(ws_ids)))
+    sub = billing.ensure_subscription(db, account_id)
     return {
         **_user_row(db, u),
         "subscription": {"plan_code": sub.plan_code, "interval": sub.interval, "status": sub.status, "provider": sub.provider,
                          "credits_renew_at": sub.credits_renew_at.isoformat() if sub.credits_renew_at else None},
         "openai_cost_usd": round(float(cost), 4),
+        "seats": db.get(Plan, sub.plan_code).seats,
+        "members": [{"id": str(x.id), "email": x.email, "full_name": x.full_name, "role": m.role,
+                     "suspended": m.suspended_at is not None, "joined": m.joined_at is not None}
+                    for m, x in organizations.members(db, account_id)],
         "ledger": [{"id": e.id, "amount": e.amount, "bucket": e.bucket, "kind": e.kind, "description": e.description,
                     "created_at": e.created_at.isoformat()} for e in ledger],
         "recent_documents": [doc_out(d, t) for d, t in docs],
@@ -231,16 +248,16 @@ class CreditAdjust(BaseModel):
 def adjust_credits(user_id: uuid.UUID, body: CreditAdjust, a: Admin = Depends(get_admin)) -> dict:
     if body.amount == 0:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Montant nul")
-    ws_id = _ws_of(a.db, _get_user(a.db, user_id).id)
-    bal = credits.balances(a.db, ws_id)
+    account_id = _billed_account(a.db, user_id)
+    bal = credits.balances(a.db, account_id)
     if body.amount < 0 and bal[body.bucket] + body.amount < 0:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Solde {body.bucket} insuffisant ({bal[body.bucket]})")
     label = body.description.strip() or ("Bonus" if body.amount > 0 else "Retrait")
-    credits.grant(a.db, ws_id, body.amount, body.bucket, "adjustment", f"{label} — ajustement par {a.user.email}")
+    credits.grant(a.db, account_id, body.amount, body.bucket, "adjustment", f"{label} — ajustement par {a.user.email}")
     a.db.commit()
-    audit.record("admin.credits_adjust", actor=a.user, workspace_id=ws_id, target_type="user", target_id=user_id,
+    audit.record("admin.credits_adjust", actor=a.user, target_type="user", target_id=user_id,
                  details={"amount": body.amount, "bucket": body.bucket, "label": label})
-    return credits.balances(a.db, ws_id)
+    return credits.balances(a.db, account_id)
 
 
 class PlanSet(BaseModel):
@@ -250,13 +267,13 @@ class PlanSet(BaseModel):
 
 @router.post("/users/{user_id}/plan")
 def set_plan(user_id: uuid.UUID, body: PlanSet, a: Admin = Depends(get_admin)) -> dict:
-    ws_id = _ws_of(a.db, _get_user(a.db, user_id).id)
+    account_id = _billed_account(a.db, user_id)
     try:
-        billing.apply_plan(a.db, ws_id, body.plan_code, body.interval, "none" if body.plan_code == "free" else "admin")
+        billing.apply_plan(a.db, account_id, body.plan_code, body.interval, "none" if body.plan_code == "free" else "admin")
     except billing.BillingError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     a.db.commit()
-    audit.record("admin.plan_set", actor=a.user, workspace_id=ws_id, target_type="user", target_id=user_id,
+    audit.record("admin.plan_set", actor=a.user, target_type="user", target_id=user_id,
                  details={"plan": body.plan_code, "interval": body.interval})
     return _user_row(a.db, _get_user(a.db, user_id))
 
@@ -293,6 +310,7 @@ class PlanIn(BaseModel):
     accurate_mode: bool = False
     api: bool = False
     chatbot: bool = False
+    organizations: bool = False
     highlights: list[str] = Field(default_factory=list, max_length=8)
 
 
@@ -316,10 +334,12 @@ def update_plan(code: str, body: PlanIn, a: Admin = Depends(get_admin)) -> dict:
     p.price_monthly_cents, p.price_yearly_cents = body.price_monthly_cents, body.price_yearly_cents
     p.monthly_credits, p.seats, p.is_public = body.monthly_credits, body.seats, body.is_public
     p.features = {**(p.features or {}), "custom_templates": body.custom_templates, "accurate_mode": body.accurate_mode,
-                  "api": body.api, "chatbot": body.chatbot, "highlights": [h.strip() for h in body.highlights if h.strip()]}
+                  "api": body.api, "chatbot": body.chatbot,
+                  "organizations": body.organizations, "highlights": [h.strip() for h in body.highlights if h.strip()]}
     a.db.commit()
     audit.record("admin.plan_update", actor=a.user, target_type="plan", target_id=code,
-                 details={"price_monthly_cents": p.price_monthly_cents, "monthly_credits": p.monthly_credits})
+                 details={"price_monthly_cents": p.price_monthly_cents, "monthly_credits": p.monthly_credits,
+                          "seats": p.seats, "organizations": body.organizations})
     return _plan_admin_out(p)
 
 
@@ -384,9 +404,11 @@ def delete_system_template(template_id: uuid.UUID, a: Admin = Depends(get_admin)
 @router.get("/payments")
 def all_payments(a: Admin = Depends(get_admin)) -> list[dict]:
     rows = a.db.execute(
-        select(Payment, Workspace.name).join(Workspace, Workspace.id == Payment.workspace_id)
+        select(Payment, func.coalesce(func.nullif(User.full_name, ""), User.email))
+        .join(AccountMember, (AccountMember.account_id == Payment.account_id) & (AccountMember.role == "owner"))
+        .join(User, User.id == AccountMember.user_id)
         .order_by(Payment.created_at.desc()).limit(200)).all()
-    return [{"id": str(p.id), "workspace": n, "provider": p.provider, "kind": p.kind, "description": p.description,
+    return [{"id": str(p.id), "customer": n, "provider": p.provider, "kind": p.kind, "description": p.description,
              "amount_cents": p.amount_cents, "currency": p.currency, "credits": p.credits, "status": p.status,
              "created_at": p.created_at.isoformat()} for p, n in rows]
 

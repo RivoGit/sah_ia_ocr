@@ -77,14 +77,15 @@ export function useAssistant(): State {
   );
 }
 
-/** Rattache la conversation à l'utilisateur connecté (reprise après rechargement de la page). */
-export function attachAssistant(userId: string) {
-  if (owner === userId) return;
-  owner = userId;
+/** Rattache la conversation à l'utilisateur et à l'organisation ouverte (reprise après rechargement ou changement d'organisation). */
+export function attachAssistant(userId: string, organizationId: string) {
+  const key = `${userId}.${organizationId}`;
+  if (owner === key) return;
+  owner = key;
   turn++;
   let saved: Partial<State> = {};
   try {
-    saved = JSON.parse(sessionStorage.getItem(PREFIX + userId) || "{}");
+    saved = JSON.parse(sessionStorage.getItem(PREFIX + key) || "{}");
   } catch {
     /* contenu illisible : nouvelle conversation */
   }

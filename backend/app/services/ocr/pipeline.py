@@ -6,7 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import scope_session
-from app.models import Document, Extraction, LlmUsage, Template, now_utc
+from app.models import Document, Extraction, LlmUsage, Template, Workspace, now_utc
 from app.services import credits, storage
 from app.services.ocr import document_reader as reader
 from app.services.ocr import ledger
@@ -63,7 +63,11 @@ def _save_usage(db: Session, doc: Document, tracker: UsageTracker) -> None:
 
 
 def process_document(db: Session, document_id: uuid.UUID, workspace_id: uuid.UUID) -> None:
-    scope_session(db, workspace_id)
+    ws = db.get(Workspace, workspace_id)
+    if ws is None:
+        return  # organisation supprimée entre-temps
+    account_id = ws.account_id
+    scope_session(db, workspace_id, account_id)
     doc = db.get(Document, document_id)
     if doc is None:
         return
@@ -106,7 +110,8 @@ def process_document(db: Session, document_id: uuid.UUID, workspace_id: uuid.UUI
         extraction.reviewed_by = None
 
         actual = credits.estimate_credits(doc.page_count, doc.native_pages, has_table(tdict["fields"]), doc.mode)
-        charged = credits.settle(db, workspace_id, doc.id, actual, f"Extraction « {doc.filename} » ({tpl.name})")
+        charged = credits.settle(db, account_id, doc.id, actual, f"Extraction « {doc.filename} » ({tpl.name})",
+                                 workspace_id=workspace_id, user_id=doc.uploaded_by)
         doc.credits_charged = (doc.credits_charged or 0) + charged
         doc.status = "review"
         doc.processed_at = now_utc()
@@ -115,9 +120,12 @@ def process_document(db: Session, document_id: uuid.UUID, workspace_id: uuid.UUI
     except Exception as exc:  # échec : aucun crédit débité
         log.exception("Échec du traitement du document %s", document_id)
         db.rollback()
-        scope_session(db, workspace_id)
+        scope_session(db, workspace_id, account_id)
         doc = db.get(Document, document_id)
-        credits.release(db, workspace_id, document_id)
+        credits.release(db, account_id, document_id)
+        if doc is None:  # supprimé pendant le traitement
+            db.commit()
+            return
         doc.status = "failed"
         doc.error = str(exc)[:1000]
         _save_usage(db, doc, tracker)

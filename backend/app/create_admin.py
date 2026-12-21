@@ -56,23 +56,23 @@ def main() -> int:
         user = accounts.find_user(db, email)
         if user is None:
             print(f"Création du compte {email}")
-            user, ws_id = accounts.create_account(db, email, ask_password(), args.name, args.company, is_superadmin=True)
+            user, account_id = accounts.create_account(db, email, ask_password(), args.name, args.company, is_superadmin=True)
         else:
             print(f"Compte existant {email} : promotion en super-admin")
             user.is_superadmin, user.is_active = True, True
             if args.reset_password:
                 user.password_hash = hash_password(ask_password())
                 sessions.revoke_all(db, user.id, "password_reset")
-            ws_id = accounts.user_workspace_id(db, user.id)
+            account_id = accounts.user_account_id(db, user.id)
         user.email_verified_at = user.email_verified_at or now_utc()  # compte créé par l'exploitant
-        scope_session(db, ws_id, bypass=True)
+        scope_session(db, None, account_id, bypass=True)
         if args.plan != "free":
-            billing.apply_plan(db, ws_id, args.plan, "month", "admin")
+            billing.apply_plan(db, account_id, args.plan, "month", "admin")
         if args.credits > 0:
-            credits.grant(db, ws_id, args.credits, "pack", "bonus", "Crédits de développement (administrateur)",
+            credits.grant(db, account_id, args.credits, "pack", "bonus", "Crédits de développement (administrateur)",
                           expires_at=now_utc() + relativedelta(months=12))
         db.commit()
-        bal = credits.balances(db, ws_id)
+        bal = credits.balances(db, account_id)
         print(f"OK — super-admin : {email} · plan {args.plan} · {bal['available']} crédits disponibles")
         return 0
     finally:

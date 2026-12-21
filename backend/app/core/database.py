@@ -1,9 +1,10 @@
-"""Connexion PostgreSQL + isolation des données par workspace (Row-Level Security).
+"""Connexion PostgreSQL + isolation des données par organisation et par compte client (Row-Level Security).
 
-Chaque transaction pose deux réglages PostgreSQL locaux à la transaction :
-- app.workspace_id : seul ce workspace est visible pour les tables protégées ;
+Chaque transaction pose trois réglages PostgreSQL locaux à la transaction :
+- app.workspace_id : organisation visible (documents, extractions, modèles, tâches) ;
+- app.account_id   : compte client visible (abonnement, crédits, paiements) ;
 - app.bypass_rls   : 'on' uniquement pour les tâches système (worker, webhooks).
-Les politiques RLS sont créées dans la migration initiale.
+Les politiques RLS sont créées dans les migrations 0002 et 0005.
 """
 from collections.abc import Iterator
 from uuid import UUID
@@ -22,11 +23,12 @@ class Base(DeclarativeBase):
 
 
 def _apply_scope(session: Session, connection) -> None:
-    ws = session.info.get("workspace_id")
+    ws, account = session.info.get("workspace_id"), session.info.get("account_id")
     bypass = session.info.get("bypass_rls", False)
     connection.execute(
-        text("SELECT set_config('app.workspace_id', :ws, true), set_config('app.bypass_rls', :bp, true)"),
-        {"ws": str(ws) if ws else "", "bp": "on" if bypass else "off"},
+        text("SELECT set_config('app.workspace_id', :ws, true), set_config('app.account_id', :ac, true), "
+             "set_config('app.bypass_rls', :bp, true)"),
+        {"ws": str(ws) if ws else "", "ac": str(account) if account else "", "bp": "on" if bypass else "off"},
     )
 
 
@@ -35,9 +37,10 @@ def _after_begin(session: Session, transaction, connection) -> None:  # noqa: AN
     _apply_scope(session, connection)
 
 
-def scope_session(session: Session, workspace_id: UUID | None, bypass: bool = False) -> None:
-    """Limite la session à un workspace (s'applique aussi à la transaction en cours)."""
+def scope_session(session: Session, workspace_id: UUID | None, account_id: UUID | None = None, bypass: bool = False) -> None:
+    """Limite la session à une organisation et à un compte client (s'applique aussi à la transaction en cours)."""
     session.info["workspace_id"] = workspace_id
+    session.info["account_id"] = account_id
     session.info["bypass_rls"] = bypass
     if session.in_transaction():
         _apply_scope(session, session.connection())

@@ -18,7 +18,9 @@ interface AdminUser {
   is_superadmin: boolean;
   email_verified: boolean;
   created_at: string;
-  workspace: { id: string; name: string } | null;
+  role: "owner" | "member" | null;
+  owner_email: string | null;
+  organizations: { id: string; name: string }[];
   plan_code: string | null;
   subscription_status: string | null;
   provider: string | null;
@@ -29,6 +31,8 @@ interface AdminUser {
 interface AdminUserDetail extends AdminUser {
   subscription: { plan_code: string; interval: string; status: string; provider: string; credits_renew_at: string | null };
   openai_cost_usd: number;
+  seats: number;
+  members: { id: string; email: string; full_name: string; role: "owner" | "member"; suspended: boolean; joined: boolean }[];
   ledger: { id: number; amount: number; bucket: string; kind: string; description: string; created_at: string }[];
   recent_documents: Doc[];
   payments: { id: string; provider: string; description: string; amount_cents: number; currency: string; created_at: string }[];
@@ -59,7 +63,7 @@ export function AdminUsers() {
             <thead>
               <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
                 <th className="px-5 py-3 font-medium">{t("Utilisateur")}</th>
-                <th className="px-3 py-3 font-medium">{t("Espace")}</th>
+                <th className="px-3 py-3 font-medium">{t("Organisations")}</th>
                 <th className="px-3 py-3 font-medium">{t("Plan")}</th>
                 <th className="px-3 py-3 text-right font-medium">{t("Crédits")}</th>
                 <th className="px-3 py-3 text-right font-medium">{t("Docs")}</th>
@@ -77,7 +81,12 @@ export function AdminUsers() {
                     </Link>
                     <div className="text-xs text-muted">{u.email}</div>
                   </td>
-                  <td className="px-3 py-3 text-ink-soft">{u.workspace?.name}</td>
+                  <td className="px-3 py-3 text-ink-soft">
+                    <div className="max-w-[220px] truncate" title={u.organizations.map((o) => o.name).join(", ")}>
+                      {u.organizations[0]?.name || "—"}{u.organizations.length > 1 && ` +${u.organizations.length - 1}`}
+                    </div>
+                    {u.owner_email && <div className="max-w-[220px] truncate text-xs text-muted">{t("Compte de {email}", { email: u.owner_email })}</div>}
+                  </td>
                   <td className="px-3 py-3 capitalize">{u.plan_code}{u.provider === "admin" && <span className="ml-1 text-xs text-muted">{t("(offert)")}</span>}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{fmtInt(Math.max(u.credits?.available ?? 0, 0))}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{u.documents}</td>
@@ -146,6 +155,7 @@ export function AdminUserDetail() {
 
   if (!data) return <div className="grid h-64 place-items-center text-muted"><Spinner className="h-6 w-6" /></div>;
   const self = me?.user.id === data.id;
+  const owner = data.members.find((m) => m.role === "owner");
 
   return (
     <div>
@@ -159,7 +169,7 @@ export function AdminUserDetail() {
         {!data.email_verified && <span className="badge bg-star/15 text-warn">{t("Adresse non confirmée")}</span>}
       </div>
       <p className="-mt-4 mb-6 text-sm text-muted">
-        {t("{email} · espace « {workspace} » · inscrit le {date}", { email: data.email, workspace: data.workspace?.name, date: fmtDate(data.created_at) })}
+        {t("{email} · inscrit le {date}", { email: data.email, date: fmtDate(data.created_at) })} · {data.organizations.map((o) => o.name).join(", ") || t("Aucune organisation")}
       </p>
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
@@ -171,6 +181,15 @@ export function AdminUserDetail() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        {data.role === "member" ? (
+        <div className="lg:col-span-2">
+          <Alert tone="info">
+            {t("Cet utilisateur a été ajouté par un client : plan et crédits se règlent sur la fiche du propriétaire.")}{" "}
+            {owner && <Link to={`/app/admin/users/${owner.id}`} className="link">{owner.full_name || owner.email}</Link>}
+          </Alert>
+        </div>
+        ) : (
+        <>
         <div className="card p-5">
           <h3 className="mb-3 text-xl">{t("Ajuster les crédits")}</h3>
           <div className="space-y-3">
@@ -201,6 +220,8 @@ export function AdminUserDetail() {
             <p className="text-xs text-muted">{t("Les crédits mensuels du nouveau plan sont attribués immédiatement.")}</p>
           </div>
         </div>
+        </>
+        )}
 
         <div className="card p-5">
           <h3 className="mb-3 text-xl">{t("Compte")}</h3>
@@ -241,6 +262,20 @@ export function AdminUserDetail() {
           </div>
         </div>
       </div>
+
+      {data.role === "owner" && data.members.length > 1 && (
+        <div className="mt-6">
+          <h3 className="mb-3 text-xl">{t("Utilisateurs du compte")} <span className="text-base text-muted">({data.members.filter((m) => !m.suspended).length} / {data.seats})</span></h3>
+          <div className="card divide-y divide-line">
+            {data.members.map((m) => (
+              <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-sm">
+                <Link to={`/app/admin/users/${m.id}`} className="min-w-0 break-all text-ink hover:text-brand">{m.full_name || m.email} <span className="text-xs text-muted">· {m.email}</span></Link>
+                <span className="text-xs text-muted">{m.role === "owner" ? t("Propriétaire") : m.suspended ? t("Suspendu") : m.joined ? t("Actif") : t("Invitation en attente")}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div>

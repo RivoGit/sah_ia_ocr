@@ -1,7 +1,7 @@
 """RGPD : export des données d'un compte, suppression du compte, purge automatique (durées de conservation).
 
 - Export (droit d'accès / portabilité) : archive ZIP produite à la volée, sans fichier temporaire en clair.
-- Suppression (droit à l'effacement) : espace de travail, documents, fichiers, données extraites, crédits,
+- Suppression (droit à l'effacement) : organisations et utilisateurs du compte, documents, fichiers, données extraites, crédits,
   sessions et compte. Le journal d'audit garde la trace de l'action avec une identité pseudonymisée.
 - Purge : documents au-delà de l'historique du plan, jetons et sessions expirés, journal d'audit ancien.
 """
@@ -14,11 +14,15 @@ import zipfile
 from collections.abc import Iterator
 from datetime import timedelta
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import cast, delete, func, or_, select, update
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.database import scope_session
 from app.models import (
+    Account,
+    AccountMember,
     AuditLog,
     CreditLedger,
     Document,
@@ -32,10 +36,9 @@ from app.models import (
     UserSession,
     UserToken,
     Workspace,
-    WorkspaceMember,
     now_utc,
 )
-from app.services import storage
+from app.services import organizations, storage
 
 log = logging.getLogger("sahia.gdpr")
 
@@ -74,54 +77,10 @@ def _safe(name: str) -> str:
     return re.sub(r"[^\w.\- ()]", "_", name)[:120] or "document"
 
 
-def export_archive(db: Session, user: User, workspace_id: uuid.UUID) -> Iterator[bytes]:
-    """Archive ZIP de toutes les données du compte : JSON lisibles + fichiers d'origine déchiffrés."""
-    ws = db.get(Workspace, workspace_id)
-    sub = db.scalar(select(Subscription).where(Subscription.workspace_id == workspace_id))
-    docs = db.scalars(select(Document).where(Document.workspace_id == workspace_id).order_by(Document.created_at)).all()
-    extractions = {e.document_id: e for e in db.scalars(select(Extraction).where(Extraction.workspace_id == workspace_id))}
-    templates = {t.id: t for t in db.scalars(select(Template))}
-
-    def dump(obj) -> bytes:
-        return json.dumps(obj, ensure_ascii=False, indent=2, default=str).encode()
-
-    files: dict[str, bytes | Iterator] = {
-        "LISEZ-MOI.txt": (
-            "Export de vos données SAH-IA OCR (article 15 et 20 du RGPD).\n\n"
-            "compte.json        : votre profil, votre espace et votre abonnement\n"
-            "documents.json     : vos documents et les données extraites (corrections comprises)\n"
-            "modeles.json       : vos modèles personnalisés\n"
-            "credits.json       : l'historique de vos crédits\n"
-            "paiements.json     : vos paiements\n"
-            "securite.json      : vos sessions et l'historique de sécurité de votre compte\n"
-            "fichiers/          : les fichiers que vous avez importés, tels quels\n"
-        ).encode(),
-        "compte.json": dump({
-            "utilisateur": {"id": user.id, "email": user.email, "nom": user.full_name, "cree_le": _iso(user.created_at),
-                            "email_confirme_le": _iso(user.email_verified_at)},
-            "espace": {"id": ws.id, "nom": ws.name, "cree_le": _iso(ws.created_at)} if ws else None,
-            "abonnement": {"plan": sub.plan_code, "periodicite": sub.interval, "statut": sub.status,
-                           "prestataire": sub.provider, "fin_de_periode": _iso(sub.current_period_end)} if sub else None,
-        }),
-        "documents.json": dump([{
-            "id": d.id, "fichier": d.filename, "type": d.mime_type, "taille_octets": d.size_bytes, "pages": d.page_count,
-            "importe_le": _iso(d.created_at), "traite_le": _iso(d.processed_at), "statut": d.status, "mode": d.mode,
-            "modele": templates[d.template_id].name if d.template_id in templates else None,
-            "credits_debites": d.credits_charged,
-            "donnees_extraites": extractions[d.id].data if d.id in extractions else None,
-            "signalements": extractions[d.id].issues if d.id in extractions else None,
-        } for d in docs]),
-        "modeles.json": dump([{"id": t.id, "nom": t.name, "description": t.description, "consignes": t.instructions,
-                               "champs": t.fields, "controles": t.checks}
-                              for t in templates.values() if t.workspace_id == workspace_id]),
-        "credits.json": dump([{"date": _iso(e.created_at), "montant": e.amount, "type": e.kind, "reserve": e.bucket,
-                               "description": e.description}
-                              for e in db.scalars(select(CreditLedger).where(CreditLedger.workspace_id == workspace_id)
-                                                  .order_by(CreditLedger.id))]),
-        "paiements.json": dump([{"date": _iso(p.created_at), "description": p.description, "montant_centimes": p.amount_cents,
-                                 "devise": p.currency, "statut": p.status, "prestataire": p.provider}
-                                for p in db.scalars(select(Payment).where(Payment.workspace_id == workspace_id))]),
-        "securite.json": dump({
+def _personal_files(db: Session, user: User) -> dict[str, bytes]:
+    """Données propres à la personne : profil, sessions et historique de sécurité."""
+    return {
+        "securite.json": _dump({
             "sessions": [{"ouverte_le": _iso(s.created_at), "derniere_activite": _iso(s.last_used_at), "ip": s.ip,
                           "navigateur": s.user_agent, "fermee_le": _iso(s.revoked_at)}
                          for s in db.scalars(select(UserSession).where(UserSession.user_id == user.id))],
@@ -129,8 +88,93 @@ def export_archive(db: Session, user: User, workspace_id: uuid.UUID) -> Iterator
                            for a in db.scalars(select(AuditLog).where(AuditLog.actor_id == user.id).order_by(AuditLog.id))],
         }),
     }
-    paths = [(f"fichiers/{str(d.id)[:8]}_{_safe(d.filename)}", d.storage_path) for d in docs]
 
+
+def _dump(obj) -> bytes:
+    return json.dumps(obj, ensure_ascii=False, indent=2, default=str).encode()
+
+
+def export_archive(db: Session, user: User, member: AccountMember) -> Iterator[bytes]:
+    """Archive ZIP. Propriétaire : toutes ses organisations, JSON lisibles + fichiers d'origine déchiffrés.
+    Utilisateur invité : ses données personnelles ; les documents appartiennent au compte du propriétaire."""
+    account_id = member.account_id
+    profile = {"id": user.id, "email": user.email, "nom": user.full_name, "cree_le": _iso(user.created_at),
+               "email_confirme_le": _iso(user.email_verified_at)}
+    paths: list[tuple[str, str]] = []
+    if member.role != "owner":
+        files = {
+            "LISEZ-MOI.txt": (
+                "Export de vos données SAH-IA OCR (article 15 et 20 du RGPD).\n\n"
+                "compte.json        : votre profil et les organisations auxquelles vous avez accès\n"
+                "securite.json      : vos sessions et l'historique de sécurité de votre compte\n\n"
+                "Les documents des organisations appartiennent au propriétaire du compte : adressez-lui votre demande.\n"
+            ).encode(),
+            "compte.json": _dump({"utilisateur": profile,
+                                  "organisations": [{"id": w.id, "nom": w.name} for w in organizations.visible_to(db, member)]}),
+            **_personal_files(db, user),
+        }
+        yield from _zip(files, paths)
+        return
+
+    sub = db.scalar(select(Subscription).where(Subscription.account_id == account_id))
+    orgs = organizations.all_of(db, account_id)
+    names = {w.id: w.name for w in orgs}
+    documents, templates_out = [], []
+    for ws in orgs:  # la base ne montre qu'une organisation à la fois
+        scope_session(db, ws.id, account_id)
+        docs = db.scalars(select(Document).where(Document.workspace_id == ws.id).order_by(Document.created_at)).all()
+        extractions = {e.document_id: e for e in db.scalars(select(Extraction).where(Extraction.workspace_id == ws.id))}
+        templates = {t.id: t for t in db.scalars(select(Template))}
+        documents += [{
+            "organisation": ws.name, "id": d.id, "fichier": d.filename, "type": d.mime_type, "taille_octets": d.size_bytes,
+            "pages": d.page_count, "importe_le": _iso(d.created_at), "traite_le": _iso(d.processed_at), "statut": d.status,
+            "mode": d.mode, "modele": templates[d.template_id].name if d.template_id in templates else None,
+            "credits_debites": d.credits_charged,
+            "donnees_extraites": extractions[d.id].data if d.id in extractions else None,
+            "signalements": extractions[d.id].issues if d.id in extractions else None,
+        } for d in docs]
+        templates_out += [{"organisation": ws.name, "id": t.id, "nom": t.name, "description": t.description,
+                           "consignes": t.instructions, "champs": t.fields, "controles": t.checks}
+                          for t in templates.values() if t.workspace_id == ws.id]
+        paths += [(f"fichiers/{str(d.id)[:8]}_{_safe(d.filename)}", d.storage_path) for d in docs]
+    scope_session(db, None, account_id)
+
+    files = {
+        "LISEZ-MOI.txt": (
+            "Export de vos données SAH-IA OCR (article 15 et 20 du RGPD).\n\n"
+            "compte.json        : votre profil, vos organisations, vos utilisateurs et votre abonnement\n"
+            "documents.json     : vos documents et les données extraites (corrections comprises)\n"
+            "modeles.json       : vos modèles personnalisés\n"
+            "credits.json       : l'historique de vos crédits\n"
+            "paiements.json     : vos paiements\n"
+            "securite.json      : vos sessions et l'historique de sécurité de votre compte\n"
+            "fichiers/          : les fichiers que vous avez importés, tels quels\n"
+        ).encode(),
+        "compte.json": _dump({
+            "utilisateur": profile,
+            "organisations": [{"id": w.id, "nom": w.name, "cree_le": _iso(w.created_at)} for w in orgs],
+            "utilisateurs": [{"email": u.email, "nom": u.full_name, "role": m.role, "ajoute_le": _iso(m.created_at),
+                              "suspendu_le": _iso(m.suspended_at),
+                              "organisations": [w.name for w in organizations.visible_to(db, m)]}
+                             for m, u in organizations.members(db, account_id)],
+            "abonnement": {"plan": sub.plan_code, "periodicite": sub.interval, "statut": sub.status,
+                           "prestataire": sub.provider, "fin_de_periode": _iso(sub.current_period_end)} if sub else None,
+        }),
+        "documents.json": _dump(documents),
+        "modeles.json": _dump(templates_out),
+        "credits.json": _dump([{"date": _iso(e.created_at), "montant": e.amount, "type": e.kind, "reserve": e.bucket,
+                                "description": e.description, "organisation": names.get(e.workspace_id)}
+                               for e in db.scalars(select(CreditLedger).where(CreditLedger.account_id == account_id)
+                                                   .order_by(CreditLedger.id))]),
+        "paiements.json": _dump([{"date": _iso(p.created_at), "description": p.description, "montant_centimes": p.amount_cents,
+                                  "devise": p.currency, "statut": p.status, "prestataire": p.provider}
+                                 for p in db.scalars(select(Payment).where(Payment.account_id == account_id))]),
+        **_personal_files(db, user),
+    }
+    yield from _zip(files, paths)
+
+
+def _zip(files: dict[str, bytes], paths: list[tuple[str, str]]) -> Iterator[bytes]:
     sink = _Sink()
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for name, data in files.items():
@@ -151,23 +195,31 @@ def pseudonym(email: str) -> str:
     return "supprime-" + hashlib.sha256(email.lower().encode()).hexdigest()[:10]
 
 
-def delete_account(db: Session, user: User, workspace_id: uuid.UUID) -> dict:
-    """Supprime l'espace de travail (s'il appartient à l'utilisateur), ses fichiers et le compte. Ne valide pas."""
-    ws = db.get(Workspace, workspace_id)
-    paths: list[str] = []
-    if ws is not None and ws.owner_id == user.id:
-        paths = list(db.scalars(select(Document.storage_path).where(Document.workspace_id == workspace_id)))
-        db.delete(ws)  # documents, extractions, crédits, abonnement… supprimés en cascade
-    else:
-        db.execute(delete(WorkspaceMember).where(WorkspaceMember.user_id == user.id))
-    db.execute(update(Document).where(Document.uploaded_by == user.id).values(uploaded_by=None))
+def delete_user(db: Session, user: User) -> None:
+    """Supprime un utilisateur ; ses documents restent à l'organisation, sans son nom. Ne valide pas."""
     # traces de sécurité conservées (12 mois) mais sans l'adresse e-mail
     db.execute(update(AuditLog).where(or_(AuditLog.actor_id == user.id, func.lower(AuditLog.actor_email) == user.email.lower()))
                .values(actor_email=pseudonym(user.email)))
+    db.execute(update(AuditLog).where(AuditLog.target_type == "user", AuditLog.target_id == str(user.id),
+                                      AuditLog.details.has_key("email"))
+               .values(details=AuditLog.details.op("||")(cast({"email": pseudonym(user.email)}, JSONB))))
     db.flush()
-    db.delete(user)  # sessions et jetons supprimés en cascade
+    db.delete(user)  # sessions, jetons et accès supprimés en cascade ; documents et crédits : auteur effacé
     db.flush()
-    return {"documents": len(paths), "paths": paths}
+
+
+def delete_account(db: Session, account_id: uuid.UUID) -> dict:
+    """Supprime le compte client : toutes ses organisations, leurs fichiers et tous ses utilisateurs. Ne valide pas."""
+    paths: list[str] = []
+    for ws in organizations.all_of(db, account_id):
+        scope_session(db, ws.id, account_id)
+        paths += db.scalars(select(Document.storage_path).where(Document.workspace_id == ws.id))
+    scope_session(db, None, account_id)
+    users = [u for _, u in organizations.members(db, account_id)]
+    db.execute(delete(Account).where(Account.id == account_id))  # organisations, documents, crédits, abonnement… en cascade
+    for user in users:
+        delete_user(db, user)
+    return {"documents": len(paths), "users": len(users), "paths": paths}
 
 
 def delete_files(paths: list[str]) -> None:
@@ -187,7 +239,8 @@ def purge(db: Session) -> dict:
     for code, days in plans.items():
         if not days:
             continue
-        ws_ids = select(Subscription.workspace_id).where(Subscription.plan_code == code)
+        ws_ids = (select(Workspace.id).join(Subscription, Subscription.account_id == Workspace.account_id)
+                  .where(Subscription.plan_code == code))
         old = db.scalars(select(Document).where(
             Document.workspace_id.in_(ws_ids), Document.created_at < now - timedelta(days=int(days)),
             Document.status.not_in(("queued", "processing")))).all()

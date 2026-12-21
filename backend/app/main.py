@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import account, admin, assistant, auth, billing, dashboard, data, documents, templates
+from app.api import account, admin, assistant, auth, billing, dashboard, data, documents, organizations, templates
 from app.core.config import settings
 from app.core.request_ctx import RequestMetaMiddleware
 from app.i18n import LanguageMiddleware, tr
@@ -72,7 +72,8 @@ async def translated_http_exception(request: Request, exc: HTTPException):
     return await http_exception_handler(request, exc)
 
 
-for r in (auth.router, account.router, documents.router, templates.router, data.router, assistant.router, billing.router, dashboard.router, admin.router):
+for r in (auth.router, account.router, documents.router, templates.router, data.router, assistant.router, billing.router, dashboard.router,
+          organizations.router, admin.router):
     app.include_router(r, prefix="/api")
 
 

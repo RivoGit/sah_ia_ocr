@@ -121,6 +121,20 @@ l'utilisateur le crée d'un clic, l'ajuste, ou demande une modification.
 - Liens : adresses publiques uniquement, 10 Mo et 25 s maximum (`app/services/assistant/links.py`).
 - IA : modèle `OPENAI_MODEL_ACCURATE` ; coût réel dans `llm_usage` (`purpose = assistant`).
 
+## Organisations et utilisateurs (plans Pro et Business)
+
+La personne qui s'inscrit est **propriétaire** du compte : abonnement, crédits et paiements lui appartiennent. Elle crée
+autant d'organisations qu'elle veut et ajoute des utilisateurs, propriétaire compris : **3** avec Pro, **5** avec Business.
+
+- Chaque organisation a ses documents, données et modèles ; un utilisateur ne voit que celles cochées pour lui.
+- Les crédits sont communs au compte, avec le détail par organisation et par utilisateur dans l'historique.
+- Invitation : lien valable 7 jours, à usage unique, envoyé par e-mail ; sans `SMTP_HOST`, le propriétaire copie le lien.
+  L'utilisateur choisit son mot de passe. Une adresse e-mail = un seul compte.
+- Limites : option « Organisations et utilisateurs » et nombre d'utilisateurs du plan (Administration → Plans).
+- Passage à un plan inférieur : utilisateurs en trop bloqués, organisations en plus en lecture seule, rien n'est supprimé.
+- API : l'en-tête `X-Organization-Id` choisit l'organisation ; l'accès est vérifié à chaque requête (`app/api/deps.py`).
+  En base : `accounts` (client) → `workspaces` (organisations), `account_members`, `workspace_members`.
+
 ## Tests
 
 ```powershell

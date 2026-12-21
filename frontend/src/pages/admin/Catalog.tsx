@@ -102,14 +102,15 @@ interface AdminPlan {
   monthly_credits: number;
   seats: number;
   is_public: boolean;
-  features: { custom_templates?: boolean; accurate_mode?: boolean; api?: boolean; chatbot?: boolean; highlights?: string[] };
+  features: { custom_templates?: boolean; accurate_mode?: boolean; api?: boolean; chatbot?: boolean; organizations?: boolean; highlights?: string[] };
 }
 
-const FEATURES: { key: "custom_templates" | "accurate_mode" | "api" | "chatbot"; label: string }[] = [
+const FEATURES: { key: "custom_templates" | "accurate_mode" | "api" | "chatbot" | "organizations"; label: string }[] = [
   { key: "custom_templates", label: tk("Modèles personnalisés") },
   { key: "accurate_mode", label: tk("Mode Précis") },
   { key: "api", label: tk("API (bientôt)") },
   { key: "chatbot", label: "OCR Assistant" },
+  { key: "organizations", label: tk("Organisations et utilisateurs") },
 ];
 
 function PlanCard({ plan }: { plan: AdminPlan }) {
@@ -126,6 +127,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
     accurate_mode: !!plan.features.accurate_mode,
     api: !!plan.features.api,
     chatbot: !!plan.features.chatbot,
+    organizations: !!plan.features.organizations,
     highlights: (plan.features.highlights || []).join("\n"),
   });
   const save = useMutation({
@@ -144,6 +146,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
           accurate_mode: p.accurate_mode,
           api: p.api,
           chatbot: p.chatbot,
+          organizations: p.organizations,
           highlights: p.highlights.split("\n"),
         },
       }),
@@ -170,7 +173,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
           <div><label className="label">{t("€ / mois")}</label><input className="input" value={p.monthly} onChange={set("monthly")} /></div>
           <div><label className="label">{t("€ / an")}</label><input className="input" value={p.yearly} onChange={set("yearly")} /></div>
           <div><label className="label">{t("Crédits / mois")}</label><input className="input" type="number" value={p.credits} onChange={set("credits")} /></div>
-          <div><label className="label">{t("Sièges")}</label><input className="input" type="number" min={1} value={p.seats} onChange={set("seats")} /></div>
+          <div><label className="label">{t("Utilisateurs")}</label><input className="input" type="number" min={1} value={p.seats} onChange={set("seats")} /></div>
         </div>
         <div className="grid grid-cols-2 gap-1.5 text-sm">
           {FEATURES.map((f) => (
@@ -269,7 +272,7 @@ export function AdminPayments() {
   const { data } = useQuery({
     queryKey: ["admin", "payments"],
     queryFn: () =>
-      api<{ id: string; workspace: string; provider: string; kind: string; description: string; amount_cents: number; currency: string; credits: number; created_at: string }[]>(
+      api<{ id: string; customer: string; provider: string; kind: string; description: string; amount_cents: number; currency: string; credits: number; created_at: string }[]>(
         "/admin/payments",
       ),
   });
@@ -295,7 +298,7 @@ export function AdminPayments() {
               {data.map((p) => (
                 <tr key={p.id}>
                   <td className="px-5 py-3 text-muted">{fmtDate(p.created_at, true)}</td>
-                  <td className="px-3 py-3">{p.workspace}</td>
+                  <td className="px-3 py-3">{p.customer}</td>
                   <td className="px-3 py-3">{p.description}</td>
                   <td className="px-3 py-3">{p.provider === "simulated" ? <span className="badge bg-star/15 text-warn">{t("simulé")}</span> : p.provider}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-ink">{fmtMoney(p.amount_cents, p.currency)}</td>

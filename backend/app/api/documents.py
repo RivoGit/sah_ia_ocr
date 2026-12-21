@@ -10,7 +10,7 @@ from sqlalchemy import func, or_, select
 from app.api.common import doc_out, issues_out, template_out
 from app.core.ratelimit import UPLOAD_PER_USER, enforce
 from app.i18n import tr
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import Ctx, get_ctx, writable
 from app.core.config import settings
 from app.models import CreditHold, Document, Extraction, Job, Template, now_utc
 from app.services import audit, credits, storage
@@ -18,7 +18,7 @@ from app.services.ocr import document_reader as reader
 from app.services.ocr.pipeline import has_table
 from app.services.ocr.validator import validate
 
-router = APIRouter(prefix="/documents", tags=["documents"])
+router = APIRouter(prefix="/documents", tags=["documents"], dependencies=[Depends(writable)])
 
 
 def _get_doc(ctx: Ctx, doc_id: uuid.UUID) -> Document:
@@ -46,7 +46,7 @@ def _enqueue(ctx: Ctx, doc: Document, tpl: Template | None) -> None:
     """Estime, réserve les crédits et met en file d'attente (ou marque crédits insuffisants)."""
     table = has_table(tpl.fields) if tpl else True  # mode auto : estimation prudente
     doc.credits_estimated = credits.estimate_credits(doc.page_count, doc.native_pages, table, doc.mode)
-    if credits.reserve(ctx.db, ctx.workspace_id, doc.id, doc.credits_estimated):
+    if credits.reserve(ctx.db, ctx.account_id, doc.id, doc.credits_estimated):
         doc.status, doc.error = "queued", None
         ctx.db.add(Job(workspace_id=ctx.workspace_id, document_id=doc.id))
     else:
@@ -107,7 +107,7 @@ def upload(
         _enqueue(ctx, doc, tpl)
         ctx.db.commit()
         created.append(doc_out(doc, tpl))
-    return {"documents": created, "rejected": rejected, "credits": credits.balances(ctx.db, ctx.workspace_id)}
+    return {"documents": created, "rejected": rejected, "credits": credits.balances(ctx.db, ctx.account_id)}
 
 
 @router.get("")
@@ -207,7 +207,7 @@ def delete_document(doc_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> dict:
         raise HTTPException(status.HTTP_409_CONFLICT, "Impossible de supprimer un document en cours de traitement")
     active_hold = ctx.db.scalar(select(CreditHold).where(CreditHold.document_id == doc.id, CreditHold.status == "active"))
     if active_hold:
-        credits.release(ctx.db, ctx.workspace_id, doc.id)
+        credits.release(ctx.db, ctx.account_id, doc.id)
     path, name = doc.storage_path, doc.filename
     ctx.db.delete(doc)
     ctx.db.commit()

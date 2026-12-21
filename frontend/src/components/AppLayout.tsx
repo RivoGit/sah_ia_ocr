@@ -1,7 +1,7 @@
 import clsx from "clsx";
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { CreditCard, FileStack, LayoutDashboard, LogOut, MailWarning, Menu, Moon, Shapes, ShieldCheck, Sun, Table2, UserCog, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Building2, CreditCard, FileStack, LayoutDashboard, Lock, LogOut, MailWarning, Menu, Moon, Shapes, ShieldCheck, Sun, Table2, UserCog, X } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -9,15 +9,21 @@ import { fmtInt } from "@/lib/format";
 import { Logo } from "./Logo";
 import { LangSwitch } from "./LangSwitch";
 import OcrAssistant from "./OcrAssistant";
+import OrgSwitcher from "./OrgSwitcher";
+import { Alert, EmptyState, Spinner } from "./ui";
 import { t, tk } from "@/lib/i18n";
+import type { Me } from "@/lib/types";
 
-const NAV = [
-  { to: "/app", label: tk("Tableau de bord"), icon: LayoutDashboard, end: true },
-  { to: "/app/documents", label: tk("Documents"), icon: FileStack },
-  { to: "/app/data", label: tk("Données"), icon: Table2 },
-  { to: "/app/templates", label: tk("Modèles"), icon: Shapes },
-  { to: "/app/billing", label: tk("Crédits & abonnement"), icon: CreditCard },
+/** show : visible selon le compte (organisation ouverte, propriétaire, plan). */
+const NAV: { to: string; label: string; icon: typeof Shapes; end?: boolean; show?: (me: Me) => boolean }[] = [
+  { to: "/app", label: tk("Tableau de bord"), icon: LayoutDashboard, end: true, show: (me) => !!me.workspace },
+  { to: "/app/documents", label: tk("Documents"), icon: FileStack, show: (me) => !!me.workspace },
+  { to: "/app/data", label: tk("Données"), icon: Table2, show: (me) => !!me.workspace },
+  { to: "/app/templates", label: tk("Modèles"), icon: Shapes, show: (me) => !!me.workspace },
+  { to: "/app/organizations", label: tk("Organisations"), icon: Building2, show: (me) => me.account.can_manage },
+  { to: "/app/billing", label: tk("Crédits & abonnement"), icon: CreditCard, show: (me) => me.account.role === "owner" },
   { to: "/app/account", label: tk("Mon compte"), icon: UserCog },
+  { to: "/app/admin", label: tk("Administration"), icon: ShieldCheck, show: (me) => me.user.is_superadmin },
 ];
 
 /** Bandeau tant que l'adresse e-mail n'est pas confirmée (traitements bloqués). */
@@ -52,11 +58,19 @@ function useTheme() {
 }
 
 export default function AppLayout() {
-  const { me, logout } = useAuth();
+  const { me, meError, isOwner, logout } = useAuth();
+  const navigate = useNavigate();
   const [dark, setDark] = useTheme();
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  useEffect(() => setOpen(false), [location.pathname]);
+  const orgId = me?.workspace?.id;
+  useEffect(() => setOpen(false), [location.pathname, orgId]);
+  // le document affiché n'existe pas dans la nouvelle organisation : retour à la liste
+  const lastOrg = useRef(orgId);
+  useEffect(() => {
+    if (lastOrg.current && orgId && lastOrg.current !== orgId && location.pathname.startsWith("/app/documents/")) navigate("/app/documents", { replace: true });
+    lastOrg.current = orgId;
+  }, [orgId, location.pathname, navigate]);
 
   const credits = me?.credits;
   const initials = (me?.user.full_name || me?.user.email || "?")
@@ -70,8 +84,9 @@ export default function AppLayout() {
       <Link to="/app" className="px-5 pb-6 pt-6">
         <Logo />
       </Link>
+      <OrgSwitcher />
       <nav className="flex-1 space-y-0.5 px-3">
-        {[...NAV, ...(me?.user.is_superadmin ? [{ to: "/app/admin", label: tk("Administration"), icon: ShieldCheck, end: false }] : [])].map(({ to, label, icon: Icon, end }) => (
+        {NAV.filter((n) => me && (!n.show || n.show(me))).map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -88,8 +103,8 @@ export default function AppLayout() {
           </NavLink>
         ))}
       </nav>
-      {credits && (
-        <Link to="/app/billing" className="mx-3 mb-3 block rounded border border-line bg-paper p-4 transition hover:border-brand-300">
+      {credits && me?.workspace && (
+        <Link to={isOwner ? "/app/billing" : "/app"} className="mx-3 mb-3 block rounded border border-line bg-paper p-4 transition hover:border-brand-300">
           <div className="flex items-center justify-between text-xs text-muted">
             <span>{t("Crédits disponibles")}</span>
             <span className="badge bg-star/15 px-2 text-[11px] text-warn">{me?.plan.name}</span>
@@ -105,7 +120,7 @@ export default function AppLayout() {
       <div className="flex items-center gap-3 px-5 py-4">
         <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-sm font-medium text-brand">{initials}</div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm text-ink">{me?.user.full_name || me?.workspace.name}</div>
+          <div className="truncate text-sm text-ink">{me?.user.full_name || me?.workspace?.name}</div>
           <div className="truncate text-xs text-muted">{me?.user.email}</div>
         </div>
         <button className="btn-ghost p-2" onClick={() => setDark(!dark)} title={dark ? t("Mode clair") : t("Mode sombre")}>
@@ -117,6 +132,29 @@ export default function AppLayout() {
       </div>
     </div>
   );
+
+  if (!me)
+    return (
+      <div className="grid h-full place-items-center p-6 text-muted">
+        {meError ? <Alert tone="error">{meError.message}</Alert> : <Spinner className="h-6 w-6" />}
+      </div>
+    );
+
+  // pages qui ne dépendent pas d'une organisation : toujours ouvertes
+  const accountPage = /^\/app\/(account|admin|billing|organizations)\b/.test(location.pathname);
+  const ownerPage = /^\/app\/(billing|organizations)\b/.test(location.pathname);
+  const page =
+    ownerPage && !isOwner ? (
+      <Navigate to="/app" replace />
+    ) : !me.workspace && !accountPage ? (
+      <EmptyState
+        icon={<Lock className="h-6 w-6" strokeWidth={1.6} />}
+        title={me.account.blocked ? t("Accès indisponible") : t("Aucune organisation")}
+        text={me.account.blocked || t("Le propriétaire du compte ne vous a donné accès à aucune organisation pour l'instant.")}
+      />
+    ) : (
+      <Outlet key={orgId} />
+    );
 
   return (
     <div className="flex h-full">
@@ -130,19 +168,29 @@ export default function AppLayout() {
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-line bg-surface px-4 py-3 lg:hidden">
-          <Logo compact />
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo compact />
+            {me.organizations.length > 1 && <span className="truncate border-l border-line pl-3 text-sm text-ink-soft">{me.workspace?.name}</span>}
+          </div>
           <button className="btn-ghost p-2" onClick={() => setOpen(!open)} aria-label={t("Menu")}>
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </header>
-        {me && me.require_email_verification && !me.user.email_verified && <VerifyBanner email={me.user.email} />}
+        {me.require_email_verification && !me.user.email_verified && <VerifyBanner email={me.user.email} />}
+        {me.workspace?.read_only && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-star/30 bg-star/10 px-4 py-2.5 text-sm text-ink md:px-8">
+            <Lock className="h-4 w-4 shrink-0 text-warn" strokeWidth={1.8} />
+            <span className="flex-1">{t("« {name} » est en lecture seule : les organisations supplémentaires demandent le plan Pro.", { name: me.workspace.name })}</span>
+            <Link to="/app/billing" className="link text-sm">{t("Voir les plans")}</Link>
+          </div>
+        )}
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
-            <Outlet />
+            {page}
           </div>
         </main>
       </div>
-      <OcrAssistant />
+      {me.workspace && <OcrAssistant key={orgId} />}
     </div>
   );
 }

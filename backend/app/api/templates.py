@@ -8,11 +8,12 @@ from sqlalchemy import or_, select
 
 from app.api.common import template_name, template_out
 from app.i18n import get_lang, localize_checks, localize_fields, tr
-from app.api.deps import Ctx, get_ctx
-from app.services import audit
+from app.api.deps import Ctx, get_ctx, organization_of, writable
+from app.core.database import scope_session
+from app.services import audit, organizations
 from app.models import Template
 
-router = APIRouter(prefix="/templates", tags=["templates"])
+router = APIRouter(prefix="/templates", tags=["templates"], dependencies=[Depends(writable)])
 
 FIELD_TYPES = {"text", "number", "amount", "date", "boolean", "table"}
 COLUMN_TYPES = FIELD_TYPES - {"table"}
@@ -150,6 +151,26 @@ def duplicate_template(template_id: uuid.UUID, ctx: Ctx = Depends(get_ctx)) -> d
     ctx.db.add(tpl)
     ctx.db.commit()
     return template_out(tpl)
+
+
+class CopyIn(BaseModel):
+    organization_id: uuid.UUID
+
+
+@router.post("/{template_id}/copy")
+def copy_template(template_id: uuid.UUID, body: CopyIn, ctx: Ctx = Depends(get_ctx)) -> dict:
+    """Copie un modèle personnalisé dans une autre organisation à laquelle l'utilisateur a accès."""
+    ctx.require_feature(organizations.FEATURE, "Les organisations et les utilisateurs sont disponibles à partir du plan Pro")
+    src = _get(ctx, template_id, editable=True)
+    target = organization_of(ctx, body.organization_id)
+    if target is None or target.id == ctx.workspace_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organisation introuvable")
+    scope_session(ctx.db, target.id, ctx.account_id)
+    ctx.workspace_id = target.id
+    ctx.db.add(Template(workspace_id=target.id, code=_unique_code(ctx, src.name), name=src.name, description=src.description,
+                        instructions=src.instructions, icon=src.icon, fields=src.fields, checks=src.checks))
+    ctx.db.commit()
+    return {"ok": True, "organization": target.name}
 
 
 @router.delete("/{template_id}")

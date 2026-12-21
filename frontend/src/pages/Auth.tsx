@@ -375,3 +375,69 @@ export function VerifyEmail() {
     </Shell>
   );
 }
+
+/** Activation d'un compte créé par le propriétaire : l'utilisateur choisit son mot de passe et entre aussitôt. */
+export function AcceptInvitation() {
+  const { acceptInvite } = useAuth();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const token = params.get("token") || "";
+  const info = useQuery({
+    queryKey: ["auth-config", "invitation", token],
+    queryFn: () => api<{ email: string; full_name: string; invited_by: string }>("/auth/invitation", { method: "POST", json: { token } }),
+    enabled: !!token,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const [name, setName] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (password !== confirm) return setError(t("Les deux mots de passe ne correspondent pas."));
+    setBusy(true);
+    setError("");
+    try {
+      await acceptInvite({ token, password, full_name: name ?? info.data?.full_name ?? "" });
+      navigate("/app", { replace: true });
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Shell
+      title={t("Activer votre compte")}
+      subtitle={info.data ? t("{name} vous donne accès à ses organisations sur SAH-IA OCR.", { name: info.data.invited_by }) : t("Choisissez le mot de passe de votre compte SAH-IA OCR.")}
+    >
+      {!token ? (
+        <Alert tone="error">{t("Lien incomplet : ouvrez le lien reçu en entier.")}</Alert>
+      ) : info.isError ? (
+        <Alert tone="error">{(info.error as Error).message}</Alert>
+      ) : !info.data ? (
+        <Spinner />
+      ) : (
+        <form onSubmit={submit} className="space-y-4">
+          {error && <Alert tone="error">{error}</Alert>}
+          <Field id="email" label={t("E-mail")} icon={Mail} type="email" autoComplete="username" readOnly value={info.data.email} hint={t("Vous vous connecterez avec cette adresse.")} />
+          <Field id="full_name" label={t("Nom complet")} icon={User} autoComplete="name" value={name ?? info.data.full_name} onChange={(e) => setName(e.target.value)} />
+          <Field id="password" label={t("Mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} hint={t("8 caractères minimum.")} />
+          <Field id="confirm" label={t("Confirmer le mot de passe")} icon={Lock} type="password" autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <p className="text-xs font-light text-muted">
+            {rich(t("En activant votre compte, vous acceptez notre <a>politique de confidentialité</a>."), {
+              a: (c) => <Link to="/confidentialite" target="_blank" className="link">{c}</Link>,
+            })}
+          </p>
+          <button className="btn-primary h-11 w-full !mt-6" disabled={busy}>
+            {busy && <Spinner />} {t("Activer mon compte")}
+          </button>
+        </form>
+      )}
+      <BackToLogin />
+    </Shell>
+  );
+}

@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -29,6 +30,10 @@ def uuid_pk() -> Mapped[uuid.UUID]:
 
 def ws_fk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+
+
+def account_fk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("accounts.id", ondelete="CASCADE"), index=True)
 
 
 def created() -> Mapped[datetime]:
@@ -71,12 +76,12 @@ class UserSession(Base):
 
 
 class UserToken(Base):
-    """Jeton à usage unique envoyé par e-mail (vérification d'adresse, réinitialisation du mot de passe)."""
+    """Jeton à usage unique envoyé par e-mail (vérification d'adresse, mot de passe oublié, invitation)."""
 
     __tablename__ = "user_tokens"
     id: Mapped[uuid.UUID] = uuid_pk()
     user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(20))  # verify_email | reset_password
+    kind: Mapped[str] = mapped_column(String(20))  # verify_email | reset_password | invite
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -100,15 +105,42 @@ class AuditLog(Base):
     details: Mapped[dict] = mapped_column(JSONB, default=dict)
 
 
+class Account(Base):
+    """Compte client : un propriétaire, ses utilisateurs, ses organisations, un abonnement et une réserve de crédits."""
+
+    __tablename__ = "accounts"
+    id: Mapped[uuid.UUID] = uuid_pk()
+    created_at: Mapped[datetime] = created()
+
+
+class AccountMember(Base):
+    """Rattachement d'un utilisateur à son compte client (un seul compte par utilisateur)."""
+
+    __tablename__ = "account_members"
+    __table_args__ = (Index("uq_account_members_owner", "account_id", unique=True, postgresql_where=text("role = 'owner'")),)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    account_id: Mapped[uuid.UUID] = account_fk()
+    role: Mapped[str] = mapped_column(String(20), default="member")  # owner | member
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # NULL = invitation en attente
+    created_at: Mapped[datetime] = created()
+
+
 class Workspace(Base):
+    """Organisation : ses documents, ses données et ses modèles sont isolés de ceux des autres."""
+
     __tablename__ = "workspaces"
     id: Mapped[uuid.UUID] = uuid_pk()
+    account_id: Mapped[uuid.UUID] = account_fk()
     name: Mapped[str] = mapped_column(String(160))
-    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at: Mapped[datetime] = created()
 
 
 class WorkspaceMember(Base):
+    """Organisation visible par un utilisateur. Le propriétaire du compte les voit toutes, sans ligne ici."""
+
     __tablename__ = "workspace_members"
     workspace_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
@@ -116,7 +148,6 @@ class WorkspaceMember(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
-    role: Mapped[str] = mapped_column(String(20), default="owner")  # owner | admin | member | viewer
     created_at: Mapped[datetime] = created()
 
 
@@ -139,8 +170,8 @@ class Plan(Base):
 class Subscription(Base):
     __tablename__ = "subscriptions"
     id: Mapped[uuid.UUID] = uuid_pk()
-    workspace_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), unique=True
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("accounts.id", ondelete="CASCADE"), unique=True
     )
     plan_code: Mapped[str] = mapped_column(String(30), ForeignKey("plans.code"))
     interval: Mapped[str] = mapped_column(String(10), default="month")  # month | year
@@ -160,7 +191,12 @@ class CreditLedger(Base):
 
     __tablename__ = "credit_ledger"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    workspace_id: Mapped[uuid.UUID] = ws_fk()
+    account_id: Mapped[uuid.UUID] = account_fk()
+    # consommation : organisation et utilisateur à l'origine du débit
+    workspace_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="SET NULL"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     amount: Mapped[int] = mapped_column(Integer)
     bucket: Mapped[str] = mapped_column(String(10))  # monthly | pack
     kind: Mapped[str] = mapped_column(String(30))
@@ -175,7 +211,7 @@ class CreditLedger(Base):
 class CreditHold(Base):
     __tablename__ = "credit_holds"
     id: Mapped[uuid.UUID] = uuid_pk()
-    workspace_id: Mapped[uuid.UUID] = ws_fk()
+    account_id: Mapped[uuid.UUID] = account_fk()
     document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
     amount: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(12), default="active")  # active | settled | released
@@ -185,7 +221,7 @@ class CreditHold(Base):
 class Payment(Base):
     __tablename__ = "payments"
     id: Mapped[uuid.UUID] = uuid_pk()
-    workspace_id: Mapped[uuid.UUID] = ws_fk()
+    account_id: Mapped[uuid.UUID] = account_fk()
     provider: Mapped[str] = mapped_column(String(20))
     provider_ref: Mapped[str] = mapped_column(String(160), unique=True)
     kind: Mapped[str] = mapped_column(String(20))  # subscription | pack
@@ -223,7 +259,7 @@ class Document(Base):
     __tablename__ = "documents"
     id: Mapped[uuid.UUID] = uuid_pk()
     workspace_id: Mapped[uuid.UUID] = ws_fk()
-    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
     filename: Mapped[str] = mapped_column(String(255))
     mime_type: Mapped[str] = mapped_column(String(100))
@@ -294,17 +330,3 @@ class LlmUsage(Base):
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), default=0)
     created_at: Mapped[datetime] = created()
-
-
-# Tables protégées par la RLS (colonne workspace_id)
-RLS_TABLES = [
-    "subscriptions",
-    "credit_ledger",
-    "credit_holds",
-    "payments",
-    "templates",
-    "documents",
-    "jobs",
-    "extractions",
-    "llm_usage",
-]

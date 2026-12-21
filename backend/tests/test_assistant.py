@@ -153,7 +153,7 @@ def test_assistant_api(monkeypatch):
     from app.core.database import system_session
     from app.main import app
     from app.models import CreditHold, now_utc
-    from app.services import credits
+    from app.services import accounts, credits
     from app.services.assistant import chat
 
     monkeypatch.setattr(settings, "require_email_verification", False)
@@ -207,15 +207,15 @@ def test_assistant_api(monkeypatch):
     # crédits insuffisants, et réservation abandonnée libérée par le worker
     db = system_session()
     try:
-        ws = uuid.UUID(client.get("/api/auth/me", headers=h).json()["workspace"]["id"])
-        rest = credits.balances(db, ws)["available"]
+        account = accounts.user_account_id(db, uuid.UUID(client.get("/api/auth/me", headers=h).json()["user"]["id"]))
+        rest = credits.balances(db, account)["available"]
         orphan = uuid.uuid4()
-        assert credits.reserve(db, ws, orphan, rest)
+        assert credits.reserve(db, account, orphan, rest)
         db.commit()
         assert chat_post().status_code == 402
         assert credits.release_orphans(db, now_utc()) >= 1
         db.commit()
         assert db.scalar(select(CreditHold.status).where(CreditHold.document_id == orphan)) == "released"
-        assert credits.balances(db, ws)["available"] == rest
+        assert credits.balances(db, account)["available"] == rest
     finally:
         db.close()

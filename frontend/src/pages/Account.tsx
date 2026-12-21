@@ -29,7 +29,7 @@ function device(ua: string): { label: string; mobile: boolean } {
 
 /** Section RGPD : conservation, export et suppression des données. */
 function MyData() {
-  const { logout } = useAuth();
+  const { me, isOwner, logout } = useAuth();
   const navigate = useNavigate();
   const { data: retention } = useQuery({
     queryKey: ["retention"],
@@ -66,21 +66,25 @@ function MyData() {
       <div className="card p-6">
         <h3 className="mb-1 text-xl">{t("Mes données")}</h3>
         <p className="mb-4 text-sm font-light text-muted">
-          {retention?.history_days
+          {!isOwner
+            ? t("Les documents que vous importez appartiennent au propriétaire du compte.")
+            : retention?.history_days
             ? t("Vos documents et leurs données sont conservés {n} jours avec votre plan, puis supprimés automatiquement.", { n: retention.history_days })
             : t("Vos documents et leurs données sont conservés tant que votre compte existe ; vous pouvez les supprimer à tout moment.")}
         </p>
         <button className="btn-secondary" disabled={exporting} onClick={exportData}>
           {exporting ? <Spinner /> : <Download className="h-4 w-4" />} {t("Télécharger mes données")}
         </button>
-        <p className="mt-2 text-xs text-muted">{t("Archive ZIP : profil, documents et fichiers d'origine, données extraites, crédits, paiements, historique de sécurité.")}</p>
+        <p className="mt-2 text-xs text-muted">{isOwner ? t("Archive ZIP : profil, documents et fichiers d'origine, données extraites, crédits, paiements, historique de sécurité.") : t("Archive ZIP : votre profil et votre historique de sécurité.")}</p>
         <p className="mt-3 text-xs"><Link to="/confidentialite" className="link">{t("Politique de confidentialité")}</Link></p>
         {exportError && <div className="mt-3"><Alert tone="error">{exportError}</Alert></div>}
       </div>
       <div className="card border-flare/30 p-6">
         <h3 className="mb-1 text-xl">{t("Supprimer mon compte")}</h3>
         <p className="mb-4 text-sm font-light text-muted">
-          {t("Supprime définitivement votre compte, vos documents, vos fichiers et vos crédits restants. Cette action est irréversible : téléchargez vos données avant si besoin.")}
+          {isOwner
+            ? t("Supprime définitivement votre compte, vos documents, vos fichiers et vos crédits restants. Cette action est irréversible : téléchargez vos données avant si besoin.")
+            : t("Supprime définitivement votre compte. Les documents que vous avez importés restent dans les organisations.")}
         </p>
         <button className="btn-danger" onClick={() => setOpen(true)}>
           <Trash2 className="h-4 w-4" /> {t("Supprimer mon compte")}
@@ -94,7 +98,10 @@ function MyData() {
             remove.mutate();
           }}
         >
-          <Alert tone="warning">{t("Tous vos documents et données seront effacés. Les crédits restants sont perdus.")}</Alert>
+          <Alert tone="warning">
+            {isOwner ? t("Tous vos documents et données seront effacés. Les crédits restants sont perdus.") : t("Vous n'aurez plus accès à aucune organisation.")}
+            {me?.account.can_manage && ` ${t("Toutes vos organisations et tous les utilisateurs ajoutés seront supprimés aussi.")}`}
+          </Alert>
           {remove.isError && <Alert tone="error">{(remove.error as Error).message}</Alert>}
           <div>
             <label className="label" htmlFor="del-pwd">{t("Mot de passe actuel")}</label>

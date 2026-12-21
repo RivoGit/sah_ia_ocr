@@ -133,6 +133,7 @@ function shorten(text: string): ReactNode {
 }
 
 function Upsell() {
+  const { isOwner } = useAuth();
   return (
     <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-6 text-center">
       <Orb size={112} satellites />
@@ -140,7 +141,7 @@ function Upsell() {
       <p className="oa-soft mt-3 text-[14.5px]">
         {t("Décrivez ce que vous voulez extraire, ou envoyez une capture, un PDF ou un lien : OCR Assistant prépare le modèle pour vous.")}
       </p>
-      <Link to="/app/billing" onClick={() => assistant.open(false)} className="oa-cta mt-7 px-6 py-2.5 text-sm">{t("Passer au plan Pro")}</Link>
+      {isOwner && <Link to="/app/billing" onClick={() => assistant.open(false)} className="oa-cta mt-7 px-6 py-2.5 text-sm">{t("Passer au plan Pro")}</Link>}
       <p className="oa-soft mt-3 text-xs">{t("Inclus dans les plans Pro et Business.")}</p>
     </div>
   );
@@ -148,6 +149,7 @@ function Upsell() {
 
 function Panel({ info, enabled, onAdjust }: { info?: AssistantInfo; enabled: boolean; onAdjust: (m: ChatMessage) => void }) {
   const s = useAssistant();
+  const { isOwner } = useAuth();
   const qc = useQueryClient();
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -288,7 +290,7 @@ function Panel({ info, enabled, onAdjust }: { info?: AssistantInfo; enabled: boo
             {s.error && (
               <div role="alert" className="oa-msg oa-alert mb-2 px-3.5 py-2 text-[13px]">
                 {s.error.text}
-                {s.error.status === 402 && (
+                {s.error.status === 402 && isOwner && (
                   <>
                     {" "}
                     <Link to="/app/billing" className="underline underline-offset-2" onClick={() => assistant.open(false)}>{t("Recharger")}</Link>
@@ -380,6 +382,7 @@ export default function OcrAssistant() {
   const bubble = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
   const userId = me?.user.id;
+  const orgId = me?.workspace?.id;
   const enabled = !!me?.plan.features?.chatbot;
   const { data: info } = useQuery({
     queryKey: ["assistant"],
@@ -389,8 +392,8 @@ export default function OcrAssistant() {
   });
 
   useEffect(() => {
-    if (userId) attachAssistant(userId);
-  }, [userId]);
+    if (userId && orgId) attachAssistant(userId, orgId);
+  }, [userId, orgId]);
   useEffect(() => {
     if (wasOpen.current && !s.open) bubble.current?.focus({ preventScroll: true });
     wasOpen.current = s.open;

@@ -169,13 +169,13 @@ def test_full_flow(client, monkeypatch):
     assert custom_id not in {t["id"] for t in client.get("/api/templates", headers=b).json()}
 
     # ---------------- renouvellement mensuel (worker)
-    from app.models import Subscription
+    from app.models import AccountMember, Subscription
     from app.worker import renew_credits
 
     db = SessionLocal()
     db.info["bypass_rls"] = True
-    alice_ws = uuid.UUID(client.get("/api/auth/me", headers=a).json()["workspace"]["id"])
-    sub = db.query(Subscription).filter_by(workspace_id=alice_ws).one()
+    alice = uuid.UUID(client.get("/api/auth/me", headers=a).json()["user"]["id"])
+    sub = db.query(Subscription).filter_by(account_id=db.get(AccountMember, alice).account_id).one()
     sub.credits_renew_at = sub.created_at
     db.commit()
     db.close()

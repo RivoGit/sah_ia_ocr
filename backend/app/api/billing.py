@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from app.api.deps import Ctx, get_ctx
+from app.api.deps import AccountCtx, get_owner_ctx
 from app.core.config import settings
 from app.core.database import system_session
-from app.models import CreditLedger, Payment, Plan
+from app.models import CreditLedger, Payment, Plan, User, Workspace
 from app.seed import PACKS
 from app.services import audit, billing, credits
 
@@ -38,13 +38,15 @@ def plans() -> dict:
 
 
 @router.get("/summary")
-def summary(ctx: Ctx = Depends(get_ctx)) -> dict:
-    sub = billing.ensure_subscription(ctx.db, ctx.workspace_id)
+def summary(ctx: AccountCtx = Depends(get_owner_ctx)) -> dict:
+    sub = billing.ensure_subscription(ctx.db, ctx.account_id)
     ctx.db.commit()
     plan = ctx.db.get(Plan, sub.plan_code)
-    ledger = ctx.db.scalars(select(CreditLedger).where(CreditLedger.workspace_id == ctx.workspace_id)
-                            .order_by(CreditLedger.created_at.desc()).limit(100)).all()
-    payments = ctx.db.scalars(select(Payment).where(Payment.workspace_id == ctx.workspace_id)
+    ledger = ctx.db.execute(
+        select(CreditLedger, Workspace.name, User.full_name, User.email)
+        .outerjoin(Workspace, Workspace.id == CreditLedger.workspace_id).outerjoin(User, User.id == CreditLedger.user_id)
+        .where(CreditLedger.account_id == ctx.account_id).order_by(CreditLedger.created_at.desc()).limit(100)).all()
+    payments = ctx.db.scalars(select(Payment).where(Payment.account_id == ctx.account_id)
                               .order_by(Payment.created_at.desc()).limit(50)).all()
     return {
         "subscription": {"plan_code": sub.plan_code, "interval": sub.interval, "status": sub.status,
@@ -52,9 +54,10 @@ def summary(ctx: Ctx = Depends(get_ctx)) -> dict:
                          "credits_renew_at": sub.credits_renew_at.isoformat() if sub.credits_renew_at else None,
                          "current_period_end": sub.current_period_end.isoformat() if sub.current_period_end else None},
         "plan": plan_out(plan),
-        "credits": credits.balances(ctx.db, ctx.workspace_id),
+        "credits": credits.balances(ctx.db, ctx.account_id),
         "ledger": [{"id": e.id, "amount": e.amount, "bucket": e.bucket, "kind": e.kind, "description": tr(e.description),
-                    "created_at": e.created_at.isoformat()} for e in ledger],
+                    "organization": org, "user": name or email, "created_at": e.created_at.isoformat()}
+                   for e, org, name, email in ledger],
         "payments": [{"id": str(p.id), "provider": p.provider, "kind": p.kind, "description": tr(p.description),
                       "amount_cents": p.amount_cents, "currency": p.currency, "credits": p.credits,
                       "status": p.status, "created_at": p.created_at.isoformat()} for p in payments],
@@ -69,12 +72,10 @@ class CheckoutIn(BaseModel):
 
 
 @router.post("/checkout")
-def checkout(body: CheckoutIn, ctx: Ctx = Depends(get_ctx)) -> dict:
-    if ctx.role not in ("owner", "admin"):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Seul le propriétaire peut gérer l'abonnement")
+def checkout(body: CheckoutIn, ctx: AccountCtx = Depends(get_owner_ctx)) -> dict:
     try:
-        result = billing.checkout(ctx.db, ctx.workspace_id, ctx.user, body.kind, body.code, body.interval)
-        audit.record("billing.checkout", actor=ctx.user, workspace_id=ctx.workspace_id, target_type=body.kind,
+        result = billing.checkout(ctx.db, ctx.account_id, ctx.user, body.kind, body.code, body.interval)
+        audit.record("billing.checkout", actor=ctx.user, target_type=body.kind,
                      target_id=body.code, details={"interval": body.interval, "simulated": bool(result.get("simulated"))})
         return result
     except billing.BillingError as exc:
@@ -82,17 +83,17 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(get_ctx)) -> dict:
 
 
 @router.post("/portal")
-def portal(ctx: Ctx = Depends(get_ctx)) -> dict:
+def portal(ctx: AccountCtx = Depends(get_owner_ctx)) -> dict:
     try:
-        return billing.portal(ctx.db, ctx.workspace_id)
+        return billing.portal(ctx.db, ctx.account_id)
     except billing.BillingError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
 
 
 @router.post("/cancel")
-def cancel(ctx: Ctx = Depends(get_ctx)) -> dict:
+def cancel(ctx: AccountCtx = Depends(get_owner_ctx)) -> dict:
     try:
-        billing.cancel_simulated(ctx.db, ctx.workspace_id)
+        billing.cancel_simulated(ctx.db, ctx.account_id)
         ctx.db.commit()
         return {"ok": True}
     except billing.BillingError as exc:

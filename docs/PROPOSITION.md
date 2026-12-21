@@ -55,7 +55,7 @@ Pipeline en 6 étapes, chacune visible dans l'interface :
 - Chaque utilisateur a un **espace de travail** (workspace). Toutes les tables métier portent `workspace_id`.
 - Double protection : filtre systématique dans la couche d'accès FastAPI **+ Row-Level Security PostgreSQL** (même un bug de requête ne peut pas exposer les données d'un autre).
 - Fichiers stockés sous `storage/<workspace_id>/<uuid>`, servis uniquement via l'API avec contrôle d'accès (jamais d'URL publique).
-- Plan Business : workspace partagé avec rôles (Propriétaire, Admin, Membre, Lecteur).
+- Plans Pro et Business : organisations illimitées, 3 ou 5 utilisateurs, rôles Propriétaire et Utilisateur (voir README).
 - Back-office **super-admin** (toi) : utilisateurs, plans, ajustements de crédits, coût OpenAI réel vs revenus.
 
 ### 2.5 Chatbot assistant (phase 2)

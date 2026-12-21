@@ -235,11 +235,12 @@ def _documents_of(address: str):
     from sqlalchemy import select
 
     from app.core.database import system_session
-    from app.models import Document, User, WorkspaceMember
+    from app.models import AccountMember, Document, User, Workspace
 
     db = system_session()
     try:
-        ws = select(WorkspaceMember.workspace_id).join(User, User.id == WorkspaceMember.user_id).where(User.email == address)
+        ws = (select(Workspace.id).join(AccountMember, AccountMember.account_id == Workspace.account_id)
+              .join(User, User.id == AccountMember.user_id).where(User.email == address))
         return db.scalars(select(Document).where(Document.workspace_id.in_(ws))).all()
     finally:
         db.close()

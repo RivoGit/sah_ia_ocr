@@ -4,10 +4,10 @@
 
 | Exigence | Mise en œuvre |
 |---|---|
-| Droit d'accès et portabilité (art. 15, 20) | « Mon compte » → *Télécharger mes données* : archive ZIP (profil, documents et fichiers d'origine, données extraites, crédits, paiements, sessions et historique de sécurité). `GET /api/account/export` |
-| Droit à l'effacement (art. 17) | « Mon compte » → *Supprimer mon compte* (mot de passe + saisie de SUPPRIMER) : espace de travail, documents, fichiers, données extraites, crédits, sessions et compte. Le journal d'audit garde la trace avec une adresse pseudonymisée. `POST /api/account/delete` |
+| Droit d'accès et portabilité (art. 15, 20) | « Mon compte » → *Télécharger mes données* : archive ZIP (profil, documents et fichiers d'origine, données extraites, crédits, paiements, sessions et historique de sécurité), pour toutes les organisations du compte. Un utilisateur ajouté reçoit seulement son profil et son historique. `GET /api/account/export` |
+| Droit à l'effacement (art. 17) | « Mon compte » → *Supprimer mon compte* (mot de passe + saisie de SUPPRIMER) : toutes les organisations, documents, fichiers, données extraites, crédits, sessions, utilisateurs ajoutés et compte. Un utilisateur ajouté ne supprime que son compte : ses documents restent au propriétaire, sans son nom. Le journal d'audit garde la trace avec une adresse pseudonymisée. `POST /api/account/delete` |
 | Limitation de la conservation (art. 5-1-e) | Purge automatique (worker, toutes les heures, `app/services/gdpr.py`) : documents au-delà de `history_days` du plan (Gratuit : 30 jours), sessions fermées > 30 jours, liens e-mail > 7 jours, tâches > 30 jours, journal d'audit > 12 mois |
-| Sécurité (art. 32) | Fichiers chiffrés au repos (AES-256-GCM), RLS PostgreSQL avec rôle applicatif dédié, sauvegardes chiffrées testées chaque semaine, sessions révocables, limitation des tentatives, journal d'audit |
+| Sécurité (art. 32) | Fichiers chiffrés au repos (AES-256-GCM), RLS PostgreSQL avec rôle applicatif dédié, accès par organisation vérifié à chaque requête, sauvegardes chiffrées testées chaque semaine, sessions révocables, limitation des tentatives, journal d'audit |
 | Information (art. 13) | Page `/confidentialite` (FR/EN), liée depuis l'accueil, la connexion, l'inscription et « Mon compte » |
 | Pas de transfert à des tiers à la visite | Polices hébergées avec l'application (plus de Google Fonts), aucun traceur |
 
@@ -36,5 +36,6 @@ sont) ; la conversation reste dans l'onglet du navigateur (`sessionStorage`), ef
 
 - Faire relire `frontend/src/locales/privacy.ts` (politique de confidentialité) par la personne en charge de la
   conformité ; compléter raison sociale, adresse du siège, hébergeur et, le cas échéant, le DPO.
-- Ajouter des CGU / CGV (non couvertes ici).
+- Ajouter des CGU / CGV (non couvertes ici) ; y préciser que le propriétaire d'un compte est responsable des
+  utilisateurs qu'il ajoute et voit tous les documents de ses organisations.
 - Vérifier la durée de conservation des justificatifs de paiement imposée par la comptabilité.
