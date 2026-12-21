@@ -6,6 +6,7 @@ import os
 import threading
 import uuid
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -121,17 +122,22 @@ def test_draft_sent_in_answer_shape_and_retry(monkeypatch):
 
     def fake(**kw):
         calls.append(kw)
-        if kw["mode"] == "accurate":
+        if kw["mode"] == "assistant":
             raise LlmTruncated("Réponse tronquée")
         return {"ok": True}
 
     monkeypatch.setattr(chat, "call_json", fake)
+    monkeypatch.setattr(chat.ai_models, "choice", lambda role: SimpleNamespace(model=chosen[role]))
+    chosen = {"assistant": "grand", "fast": "petit"}
     draft = {"name": "N", "description": "", "instructions": "", "fields": [
         {"key": "a", "label": "A", "type": "text", "description": "", "required": False, "columns": None},
         {"key": "t", "label": "T", "type": "table", "description": "", "required": False,
          "columns": [{"key": "c", "label": "C", "type": "date", "description": ""}]}]}
     assert chat.ask("Ajoute B", [], [], draft, "fr", UsageTracker()) == {"ok": True}
-    assert [c["mode"] for c in calls] == ["accurate", "fast"]
+    assert [c["mode"] for c in calls] == ["assistant", "fast"]
+    chosen["fast"] = "grand"  # même modèle pour les deux usages : le mode Précis prend le relais
+    chat.ask("Ajoute B", [], [], draft, "fr", UsageTracker())
+    assert [c["mode"] for c in calls[2:]] == ["assistant", "accurate"]
     sent = json.loads(calls[0]["user_content"][1]["text"].split("\n", 1)[1])
     simple, table = calls[0]["schema"]["properties"]["template"]["anyOf"][0]["properties"]["fields"]["items"]["anyOf"]
     assert list(sent["fields"][0]) == simple["required"] and list(sent["fields"][1]) == table["required"]

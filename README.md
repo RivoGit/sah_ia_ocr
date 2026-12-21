@@ -119,7 +119,16 @@ l'utilisateur le crée d'un clic, l'ajuste, ou demande une modification.
 - Accès : option « OCR Assistant » du plan (Administration → Plans), active pour Pro et Business.
 - Crédits : réservés à l'envoi, débités seulement si une réponse est rendue (`app/services/credits.py`).
 - Liens : adresses publiques uniquement, 10 Mo et 25 s maximum (`app/services/assistant/links.py`).
-- IA : modèle `OPENAI_MODEL_ACCURATE` ; coût réel dans `llm_usage` (`purpose = assistant`).
+- IA : modèle « OCR Assistant » de l'administration (voir ci-dessous) ; coût réel dans `llm_usage` (`purpose = assistant`).
+
+## Modèles OpenAI
+
+Administration → Vue d'ensemble → **Choisir les modèles** : un modèle pour le mode Rapide (et la détection du type de
+document), un pour le mode Précis, un pour OCR Assistant, avec leurs prix par million de tokens. Un nouveau modèle est
+essayé pour de vrai avant l'enregistrement (`probe` dans `app/services/ocr/llm.py`) ; l'API et le worker l'utilisent ensuite
+sans redémarrage. Les prix sont préremplis avec ceux publiés par OpenAI (`PRICES` dans `app/services/ai_models.py`, à mettre à
+jour quand OpenAI change ses tarifs). Le choix est gardé en base (`app_settings`) et remplace alors les variables `OPENAI_MODEL_*` et
+`OPENAI_PRICE_*` de `.env`, qui ne servent que de valeurs de départ. La clé reste dans `.env`.
 
 ## Organisations et utilisateurs (plans Pro et Business)
 

@@ -1,5 +1,7 @@
 """Back-office super-administrateur : pilotage complet de l'application (toutes les organisations)."""
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 from datetime import timedelta
 from typing import Literal
 
@@ -27,7 +29,8 @@ from app.models import (
     now_utc,
 )
 from app.core.config import settings
-from app.services import audit, billing, credits, organizations, sessions, tokens
+from app.services import ai_models, audit, billing, credits, organizations, sessions, tokens
+from app.services.ocr import llm
 from app.i18n import tr
 from app.services.audit import ACTIONS
 
@@ -341,6 +344,62 @@ def update_plan(code: str, body: PlanIn, a: Admin = Depends(get_admin)) -> dict:
                  details={"price_monthly_cents": p.price_monthly_cents, "monthly_credits": p.monthly_credits,
                           "seats": p.seats, "organizations": body.organizations})
     return _plan_admin_out(p)
+
+
+# ---------------------------------------------------------------- modèles OpenAI
+
+class AiModelIn(BaseModel):
+    model: str = Field(min_length=2, max_length=80, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:\-]*$")
+    price_in: float = Field(gt=0, le=1000)  # USD par million de tokens
+    price_out: float = Field(gt=0, le=1000)
+
+
+class AiModelsIn(BaseModel):
+    fast: AiModelIn
+    accurate: AiModelIn
+    assistant: AiModelIn
+
+
+def _ai_models_out(models: dict[str, ai_models.AiModel]) -> dict:
+    return {role: asdict(m) for role, m in models.items()}
+
+
+@router.get("/ai-models")
+def get_ai_models(a: Admin = Depends(get_admin)) -> dict:
+    return _ai_models_out(ai_models.current(a.db))
+
+
+@router.get("/ai-models/available")
+def available_ai_models(a: Admin = Depends(get_admin)) -> dict:
+    """Modèles du compte OpenAI et leur prix public (null s'il n'est pas connu) ; une panne d'OpenAI donne une liste vide."""
+    try:
+        names = llm.available_models()
+    except (llm.LlmError, llm.openai.OpenAIError):
+        names = []
+    prices = {m: ai_models.PRICES.get(m, (None, None)) for m in names}
+    return {"prices_date": ai_models.PRICES_DATE,
+            "models": [{"model": m, "price_in": i, "price_out": o} for m, (i, o) in prices.items()]}
+
+
+@router.put("/ai-models")
+def update_ai_models(body: AiModelsIn, a: Admin = Depends(get_admin)) -> dict:
+    """Chaque modèle qui n'est pas déjà en service est essayé pour de vrai ; rien n'est enregistré si l'un d'eux échoue."""
+    before = ai_models.current(a.db)
+    a.db.commit()  # pas de transaction ouverte pendant les appels à OpenAI
+    known = {m.model: m.temperature for m in before.values()}
+    asked = {role: getattr(body, role) for role in ai_models.ROLES}
+    new = sorted({m.model for m in asked.values()} - set(known))
+    try:
+        with ThreadPoolExecutor(len(ai_models.ROLES)) as pool:
+            known |= dict(zip(new, pool.map(llm.probe, new), strict=True))
+    except llm.LlmError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    after = {role: ai_models.AiModel(m.model, m.price_in, m.price_out, known[m.model]) for role, m in asked.items()}
+    ai_models.save(a.db, after)
+    audit.record("admin.ai_models_update", actor=a.user, target_type="settings", target_id=ai_models.KEY,
+                 details={role: f"{before[role].model} → {m.model} ({m.price_in:g} $ / {m.price_out:g} $)"
+                          for role, m in after.items() if m != before[role]})
+    return _ai_models_out(after)
 
 
 # ---------------------------------------------------------------- modèles système

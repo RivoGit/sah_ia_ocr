@@ -2,6 +2,7 @@
 import json
 
 from app.services.assistant.sources import Source
+from app.services import ai_models
 from app.services.ocr.llm import LlmTruncated, UsageTracker, call_json
 
 MAX_HISTORY = 12
@@ -99,6 +100,7 @@ def ask(message: str, sources: list[Source], history: list[dict], draft: dict | 
     request = dict(purpose="assistant", system=f"{SYSTEM}\n\n{LANGUAGE[lang]}", user_content=content, schema=_schema(),
                    schema_name="ocr_assistant", tracker=tracker, max_tokens=6000, history=_history(history), timeout=90)
     try:
-        return call_json(mode="accurate", **request)
-    except LlmTruncated:  # réponse emballée : l'autre modèle ne répète pas la même boucle
-        return call_json(mode="fast", **request)
+        return call_json(mode="assistant", **request)
+    except LlmTruncated:  # réponse emballée : un autre modèle ne répète pas la même boucle
+        same = ai_models.choice("assistant").model == ai_models.choice("fast").model
+        return call_json(mode="accurate" if same else "fast", **request)

@@ -44,6 +44,7 @@ ACTIONS = {
     "admin.credits_adjust": "Admin : ajustement de crédits",
     "admin.plan_set": "Admin : changement de plan",
     "admin.plan_update": "Admin : modification d'un plan",
+    "admin.ai_models_update": "Admin : choix des modèles OpenAI",
     "admin.template_create": "Admin : création d'un modèle système",
     "admin.template_update": "Admin : modification d'un modèle système",
     "admin.template_delete": "Admin : suppression d'un modèle système",

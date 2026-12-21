@@ -319,6 +319,15 @@ class Extraction(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)
 
 
+class AppSetting(Base):
+    """Réglage de l'application modifiable dans l'administration (ex. modèles OpenAI, cf. services/ai_models.py)."""
+
+    __tablename__ = "app_settings"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    value: Mapped[dict] = mapped_column(JSONB, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
 class LlmUsage(Base):
     __tablename__ = "llm_usage"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
