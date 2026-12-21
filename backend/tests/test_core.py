@@ -5,7 +5,7 @@ from app.seed import TEMPLATES
 from app.services import credits
 from app.services.exports import build_rows, to_csv, to_json, to_xlsx
 from app.services.ocr import document_reader as reader
-from app.services.ocr.extractor import build_schema, make_chunks, merge
+from app.services.ocr.extractor import build_schema, clean_text, make_chunks, merge
 from app.services.ocr.normalize import normalize, parse_amount, parse_date
 from app.services.ocr.validator import validate
 
@@ -84,6 +84,19 @@ def test_merge_and_validate():
     assert "Somme des lignes" not in messages  # 60 + 40 = 100
     assert "ligne 2 : lecture incertaine" in messages
     assert "Fournisseur : champ obligatoire manquant" in messages
+
+
+def test_merge_removes_layout_spaces():
+    assert clean_text("Paiement     à 30  jours   par\u00a0\u00a0virement.") == "Paiement à 30 jours par virement."
+    assert clean_text("12  rue des Lilas \n  75000   Paris") == "12 rue des Lilas\n75000 Paris"  # retour à la ligne conservé
+    assert clean_text("1 234,56") == "1 234,56" and clean_text("1\u00a0234,56") == "1\u00a0234,56"  # espace simple intact
+    assert clean_text(None) is None and clean_text(0.9) == 0.9
+
+    fields = [{"key": "adresse", "type": "text"}, {"key": "lignes", "type": "table", "columns": [{"key": "d"}]}]
+    data = merge([{"adresse": {"value": "8 quai   du  Port", "confidence": 0.9},
+                   "lignes": [{"d": "Pose    et  finition", "_confidence": 0.8, "_page": 1}, {"d": "   ", "_confidence": 0.8, "_page": 1}]}], fields)
+    assert data["adresse"]["value"] == "8 quai du Port"
+    assert data["lignes"]["value"] == [{"d": "Pose et finition", "_confidence": 0.8, "_page": 1}]
 
 
 def test_exports():

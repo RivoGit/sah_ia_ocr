@@ -1,4 +1,5 @@
 """Classification et extraction structurée d'un document selon un modèle (template)."""
+import re
 from dataclasses import dataclass
 from app.services.ocr.document_reader import Source as Path  # chemin ou contenu en mémoire
 
@@ -160,6 +161,16 @@ def _extract_chunk(path: Path, chunk: Chunk, total: int, template: dict, mode: s
                 + _extract_chunk(path, Chunk(chunk.pages[mid:]), total, template, mode, schema, tracker))
 
 
+_GAPS = re.compile(r"[^\S\n]{2,}")
+
+
+def clean_text(value):
+    """Retire les espaces d'alignement de la mise en page (« à 30   jours » → « à 30 jours »), garde les retours à la ligne."""
+    if not isinstance(value, str):
+        return value
+    return "\n".join(_GAPS.sub(" ", line).strip() for line in value.splitlines()).strip()
+
+
 def merge(results: list[dict], fields: list[dict]) -> dict:
     data: dict = {}
     for fdef in fields:
@@ -168,6 +179,7 @@ def merge(results: list[dict], fields: list[dict]) -> dict:
             rows = []
             for r in results:
                 for row in r.get(key) or []:
+                    row = {k: clean_text(v) for k, v in row.items()}
                     if any(v not in (None, "") for k, v in row.items() if not k.startswith("_")):
                         rows.append(row)
             confs = [float(r.get("_confidence") or 0) for r in rows]
@@ -176,8 +188,9 @@ def merge(results: list[dict], fields: list[dict]) -> dict:
             best = {"value": None, "confidence": 0.0}
             for r in results:
                 cand = r.get(key) or {}
-                if cand.get("value") not in (None, "") and float(cand.get("confidence") or 0) >= best["confidence"]:
-                    best = {"value": cand["value"], "confidence": float(cand.get("confidence") or 0)}
+                value = clean_text(cand.get("value"))
+                if value not in (None, "") and float(cand.get("confidence") or 0) >= best["confidence"]:
+                    best = {"value": value, "confidence": float(cand.get("confidence") or 0)}
             data[key] = best
     return data
 
