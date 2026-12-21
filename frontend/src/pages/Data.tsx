@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, ExternalLink, Search, Table2 } from "lucide-react";
 import { api, download } from "@/lib/api";
-import { fmtAmount, parseAmount } from "@/lib/format";
+import { fmtAmount, parseAmount, parseNumeric } from "@/lib/format";
 import type { Doc, Field, FieldValue, Issue, Row, Template } from "@/lib/types";
 import { AutoCell } from "@/components/AutoCell";
 import { EmptyState, PageHeader, Segmented, Spinner, StatusBadge } from "@/components/ui";
@@ -152,7 +152,7 @@ export default function DataPage() {
         header: f.label,
         accessorFn: (r) => r[f.key],
         sortingFn: numeric
-          ? (a, b, id) => (parseAmount(a.getValue(id)) ?? -Infinity) - (parseAmount(b.getValue(id)) ?? -Infinity)
+          ? (a, b, id) => (parseNumeric(a.getValue(id)) ?? -Infinity) - (parseNumeric(b.getValue(id)) ?? -Infinity)
           : (a, b, id) => naturalCompare(a.getValue(id), b.getValue(id)),
         cell: ({ row, getValue }) => {
           const r = row.original;

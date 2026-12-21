@@ -6,6 +6,7 @@ from dateutil import parser as dateparser
 
 _SPACES = re.compile(r"[\s  ']")
 _CURRENCY = re.compile(r"[€$£]|EUR|USD|MGA|Ar\b|Fmg|CHF|XOF|XAF", re.IGNORECASE)
+_PERCENT = re.compile(r"\s*%\s*$")
 
 
 def parse_amount(raw) -> float | None:
@@ -69,6 +70,8 @@ def parse_date(raw) -> str | None:
 def normalize(value, type_: str):
     if value in (None, ""):
         return None
+    if type_ == "number" and isinstance(value, str):
+        value = _PERCENT.sub("", value)  # taux : « 20 % » vaut 20 ; un montant suivi de % reste signalé
     if type_ in ("amount", "number"):
         return parse_amount(value)
     if type_ == "date":

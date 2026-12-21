@@ -3,10 +3,10 @@ from pathlib import Path
 
 from app.seed import TEMPLATES
 from app.services import credits
-from app.services.exports import to_csv, to_json, to_xlsx
+from app.services.exports import build_rows, to_csv, to_json, to_xlsx
 from app.services.ocr import document_reader as reader
 from app.services.ocr.extractor import build_schema, make_chunks, merge
-from app.services.ocr.normalize import parse_amount, parse_date
+from app.services.ocr.normalize import normalize, parse_amount, parse_date
 from app.services.ocr.validator import validate
 
 SAMPLE = Path(__file__).resolve().parents[2] / "samples" / "[Grand livre] GrandLivre_2026-2027.pdf"
@@ -26,6 +26,24 @@ def test_parse_amount():
     assert parse_amount("150 000 Ar") == 150000.0
     assert parse_amount("") is None
     assert parse_amount("abc") is None
+
+
+def test_percent_in_number_fields():
+    for raw, expected in (("20 %", 20.0), ("20%", 20.0), ("20\u00a0%", 20.0), ("5,5 %", 5.5), ("0 %", 0.0), ("20", 20.0)):
+        assert normalize(raw, "number") == expected
+    assert normalize("%", "number") is None
+    assert normalize("20 % / 10 %", "number") is None  # deux taux dans une cellule : à vérifier
+    assert normalize("20 %", "amount") is None  # un pourcentage n'est pas un montant
+
+    t = tpl("facture")
+    line = {"description": "A", "quantite": "1", "prix_unitaire": "60,00", "taux_tva": "20 %", "montant_ht": "60,00", "_confidence": 0.9}
+    data = {"lignes": {"value": [line], "confidence": 0.9}}
+    assert not [i for i in validate(data, t["fields"], []) if i.get("column")]
+    line["montant_ht"] = "20 %"
+    assert [i["column"] for i in validate(data, t["fields"], []) if i.get("column")] == ["montant_ht"]
+
+    item = {"document": {"id": "x", "filename": "f.pdf", "status_label": "Validé"}, "data": data}
+    assert build_rows(t, [item])[1]["lignes"][0]["TVA %"] == 20.0
 
 
 def test_parse_date():

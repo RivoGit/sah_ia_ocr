@@ -53,5 +53,8 @@ export function parseAmount(raw: unknown): number | null {
   return neg ? -v : v;
 }
 
+/** Valeur de tri d'un champ numérique : accepte un taux écrit « 20 % ». */
+export const parseNumeric = (raw: unknown) => parseAmount(typeof raw === "string" ? raw.replace(/\s*%\s*$/, "") : raw);
+
 export const fmtAmount = (n: number) =>
   new Intl.NumberFormat(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
