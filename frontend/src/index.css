@@ -19,7 +19,8 @@
   --canvas: 251 248 247;
   --ok: 46 125 82;
   --warn: 190 118 10;
-  color-scheme: light;
+  /* only : interdit aux navigateurs (Chrome Android, Samsung…) d'assombrir la page d'office */
+  color-scheme: only light;
 }
 
 .dark {

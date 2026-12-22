@@ -44,17 +44,19 @@ function VerifyBanner({ email }: { email: string }) {
   );
 }
 
+/** Mode clair par défaut ; seul un clic de l'utilisateur est enregistré (relu par public/theme-init.js). */
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
+  const choose = (next: boolean) => {
+    document.documentElement.classList.toggle("dark", next);
+    setDark(next);
     try {
-      localStorage.setItem("sahia-theme", dark ? "dark" : "light");
+      localStorage.setItem("sahia-theme-choice", next ? "dark" : "light");
     } catch {
       /* stockage indisponible */
     }
-  }, [dark]);
-  return [dark, setDark] as const;
+  };
+  return [dark, choose] as const;
 }
 
 export default function AppLayout() {

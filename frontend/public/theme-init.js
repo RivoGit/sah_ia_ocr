@@ -1,6 +1,7 @@
-// Thème clair / sombre appliqué avant l'affichage (fichier séparé : aucun script inline, compatible CSP stricte)
+// Mode clair par défaut sur tous les navigateurs, quel que soit le thème de l'appareil. Le mode sombre
+// n'est appliqué que si l'utilisateur l'a choisi avec le bouton (fichier séparé : compatible CSP stricte).
 try {
-  var t = localStorage.getItem("sahia-theme");
-  if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches))
-    document.documentElement.classList.add("dark");
+  // Ancienne clé : elle était remplie d'office avec le thème de l'appareil, sans choix de l'utilisateur.
+  localStorage.removeItem("sahia-theme");
+  if (localStorage.getItem("sahia-theme-choice") === "dark") document.documentElement.classList.add("dark");
 } catch (e) {}
