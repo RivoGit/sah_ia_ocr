@@ -4,7 +4,9 @@ Règles :
 - une seule réserve par compte client, commune à toutes ses organisations ;
 - crédits « monthly » (abonnement) consommés en premier, expirés au renouvellement ;
 - crédits « pack » (recharges achetées) consommés ensuite ;
-- un traitement réserve d'abord une estimation, puis paie le coût réel ; échec = libération totale.
+- un traitement réserve d'abord une estimation, puis paie le coût réel ; échec = libération totale ;
+- compte dont le propriétaire est super-administrateur : illimité. Sa consommation est inscrite au registre dans la
+  réserve « unlimited », hors soldes : ses crédits restent intacts s'il redevient un compte ordinaire.
 """
 import uuid
 from datetime import datetime
@@ -12,7 +14,7 @@ from datetime import datetime
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
-from app.models import CreditHold, CreditLedger, Document
+from app.models import AccountMember, CreditHold, CreditLedger, Document, User
 
 # ---------------------------------------------------------------- grille
 
@@ -46,6 +48,14 @@ def _lock(db: Session, account_id: uuid.UUID) -> None:
     db.execute(text("SELECT id FROM accounts WHERE id = :id FOR UPDATE"), {"id": account_id})
 
 
+def is_unlimited(db: Session, account_id: uuid.UUID) -> bool:
+    """Compte d'un super-administrateur (son propriétaire), organisations et utilisateurs compris."""
+    return bool(db.scalar(
+        select(User.is_superadmin).join(AccountMember, AccountMember.user_id == User.id)
+        .where(AccountMember.account_id == account_id, AccountMember.role == "owner")
+    ))
+
+
 def balances(db: Session, account_id: uuid.UUID) -> dict:
     rows = db.execute(
         select(CreditLedger.bucket, func.coalesce(func.sum(CreditLedger.amount), 0))
@@ -66,6 +76,7 @@ def balances(db: Session, account_id: uuid.UUID) -> dict:
         "held": int(held or 0),
         "total": monthly + pack,
         "available": monthly + pack - int(held or 0),
+        "unlimited": is_unlimited(db, account_id),
     }
 
 
@@ -98,7 +109,10 @@ def grant(
 
 def reserve(db: Session, account_id: uuid.UUID, document_id: uuid.UUID, amount: int) -> bool:
     _lock(db, account_id)
-    if balances(db, account_id)["available"] < amount:
+    bal = balances(db, account_id)
+    if bal["unlimited"]:
+        return True
+    if bal["available"] < amount:
         return False
     db.add(CreditHold(account_id=account_id, document_id=document_id, amount=amount))
     return True
@@ -123,15 +137,20 @@ def release(db: Session, account_id: uuid.UUID, document_id: uuid.UUID) -> None:
 
 def settle(db: Session, account_id: uuid.UUID, document_id: uuid.UUID, actual: int, description: str,
            workspace_id: uuid.UUID | None = None, user_id: uuid.UUID | None = None) -> int:
-    """Clôt la réservation et débite le coût réel (mensuels d'abord, puis packs). Retourne le montant débité."""
+    """Clôt la réservation et débite le coût réel (mensuels d'abord, puis packs). Retourne le montant débité,
+    ou consommé sans débit pour un compte illimité."""
     _lock(db, account_id)
     _close_holds(db, account_id, document_id, "settled")
     db.flush()
     bal = balances(db, account_id)
-    to_charge = max(0, min(actual, bal["total"]))
-    from_monthly = min(to_charge, max(bal["monthly"], 0))
-    from_pack = to_charge - from_monthly
-    for bucket, amount in (("monthly", from_monthly), ("pack", from_pack)):
+    if bal["unlimited"]:
+        to_charge = max(0, actual)
+        parts = [("unlimited", to_charge)]
+    else:
+        to_charge = max(0, min(actual, bal["total"]))
+        from_monthly = min(to_charge, max(bal["monthly"], 0))
+        parts = [("monthly", from_monthly), ("pack", to_charge - from_monthly)]
+    for bucket, amount in parts:
         if amount > 0:
             db.add(
                 CreditLedger(

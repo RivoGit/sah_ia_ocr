@@ -88,7 +88,7 @@ export function AdminUsers() {
                     {u.owner_email && <div className="max-w-[220px] truncate text-xs text-muted">{t("Compte de {email}", { email: u.owner_email })}</div>}
                   </td>
                   <td className="px-3 py-3 capitalize">{u.plan_code}{u.provider === "admin" && <span className="ml-1 text-xs text-muted">{t("(offert)")}</span>}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmtInt(Math.max(u.credits?.available ?? 0, 0))}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{u.credits?.unlimited ? t("Illimités") : fmtInt(Math.max(u.credits?.available ?? 0, 0))}</td>
                   <td className="px-3 py-3 text-right tabular-nums">{u.documents}</td>
                   <td className="px-3 py-3 text-muted">{fmtDate(u.created_at)}</td>
                   <td className="px-3 py-3">
@@ -174,7 +174,7 @@ export function AdminUserDetail() {
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
       <StatStrip className="sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={t("Crédits disponibles")} value={fmtInt(Math.max(data.credits?.available ?? 0, 0))} hint={t("{m} mensuels · {p} packs", { m: fmtInt(data.credits?.monthly ?? 0), p: fmtInt(data.credits?.pack ?? 0) })} />
+        <StatCard label={t("Crédits disponibles")} value={data.credits?.unlimited ? t("Illimités") : fmtInt(Math.max(data.credits?.available ?? 0, 0))} hint={t("{m} mensuels · {p} packs", { m: fmtInt(data.credits?.monthly ?? 0), p: fmtInt(data.credits?.pack ?? 0) })} />
         <StatCard label={t("Plan")} value={<span className="capitalize">{data.subscription.plan_code}</span>} hint={`${data.subscription.status} · ${data.subscription.provider}`} />
         <StatCard label={t("Documents")} value={fmtInt(data.documents)} />
         <StatCard label={t("Coût OpenAI total")} value={new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(data.openai_cost_usd)} />

@@ -82,6 +82,7 @@ export interface Credits {
   held: number;
   total: number;
   available: number;
+  unlimited: boolean;
 }
 
 export interface OrganizationRef {

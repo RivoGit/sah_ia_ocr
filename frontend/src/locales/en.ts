@@ -650,4 +650,8 @@ export const EN: Record<string, string> = {
   "Lâchez, on s'occupe du reste": "Drop them, we'll do the rest",
   "et {n} autre champ": "and {n} more field",
   "et {n} autres champs": "and {n} more fields",
+  "Illimités": "Unlimited",
+  "Crédits illimités": "Unlimited credits",
+  "non débité": "not charged",
+  "Compte administrateur : votre consommation est suivie, mais aucun crédit n'est débité.": "Administrator account: your usage is tracked, but no credits are charged.",
 };

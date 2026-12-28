@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { fmtDate, fmtInt, fmtMoney } from "@/lib/format";
 import type { Credits, Plan, PlansResponse } from "@/lib/types";
 import { Alert, Loading, PageHeader, StatCard, StatStrip } from "@/components/ui";
-import { CreditGauge, Num } from "@/components/CreditGauge";
+import { CreditGauge, Num, UNLIMITED_NOTE } from "@/components/CreditGauge";
 import { CreditRules, PricingCards } from "@/components/Pricing";
 import { t } from "@/lib/i18n";
 
@@ -127,17 +127,24 @@ export default function Billing() {
 
       <div className="grid gap-5 lg:grid-cols-[330px_1fr]">
         <div className="card grid place-items-center p-7"><CreditGauge credits={s.credits} monthly={s.plan.monthly_credits} /></div>
-        <StatStrip className="sm:grid-cols-2">
-          <StatCard
-            label={t("Crédits mensuels · {plan}", { plan: s.plan.name })}
-            value={<Num value={Math.max(s.credits.monthly, 0)} />}
-            hint={s.subscription.credits_renew_at ? t("Renouvellement : {n} le {date}", { n: fmtInt(s.plan.monthly_credits), date: fmtDate(s.subscription.credits_renew_at) }) : undefined}
-          />
-          <StatCard label={t("Crédits de packs")} value={<Num value={s.credits.pack} />} hint={t("Valables 12 mois après l'achat")} />
-          <div className="flex items-center px-6 py-5 text-[15px] font-light text-ink-soft sm:col-span-2">
-            {s.credits.held ? t("{n} réservés pour des traitements en cours", { n: fmtInt(s.credits.held) }) : t("Aucun crédit réservé : tout est prêt à l'emploi.")}
+        {s.credits.unlimited ? (
+          <div className="card flex flex-col justify-center gap-2 p-8">
+            <h2 className="text-[30px] leading-tight">{t("Crédits illimités")}</h2>
+            <p className="max-w-xl text-[15px] font-light text-ink-soft">{t(UNLIMITED_NOTE)}</p>
           </div>
-        </StatStrip>
+        ) : (
+          <StatStrip className="sm:grid-cols-2">
+            <StatCard
+              label={t("Crédits mensuels · {plan}", { plan: s.plan.name })}
+              value={<Num value={Math.max(s.credits.monthly, 0)} />}
+              hint={s.subscription.credits_renew_at ? t("Renouvellement : {n} le {date}", { n: fmtInt(s.plan.monthly_credits), date: fmtDate(s.subscription.credits_renew_at) }) : undefined}
+            />
+            <StatCard label={t("Crédits de packs")} value={<Num value={s.credits.pack} />} hint={t("Valables 12 mois après l'achat")} />
+            <div className="flex items-center px-6 py-5 text-[15px] font-light text-ink-soft sm:col-span-2">
+              {s.credits.held ? t("{n} réservés pour des traitements en cours", { n: fmtInt(s.credits.held) }) : t("Aucun crédit réservé : tout est prêt à l'emploi.")}
+            </div>
+          </StatStrip>
+        )}
       </div>
       {s.subscription.status !== "active" && (
         <div className="mt-4">
@@ -206,7 +213,7 @@ export default function Billing() {
                 <div className="min-w-0">
                   <div className="truncate text-ink">{e.description}</div>
                   <div className="text-xs text-muted">
-                    {fmtDate(e.created_at, true)} · {e.bucket === "pack" ? t("pack") : t("mensuel")}
+                    {fmtDate(e.created_at, true)} · {e.bucket === "unlimited" ? t("non débité") : e.bucket === "pack" ? t("pack") : t("mensuel")}
                     {[e.organization, e.user].filter(Boolean).map((x) => ` · ${x}`)}
                   </div>
                 </div>

@@ -108,7 +108,7 @@ export default function AppLayout() {
             <span>{t("Crédits disponibles")}</span>
             <span className="badge bg-star/15 px-2 text-[11px] text-warn">{me?.plan.name}</span>
           </div>
-          <div className="mt-1 font-title text-[28px] font-extralight text-ink">{fmtInt(Math.max(credits.available, 0))}</div>
+          <div className="mt-1 font-title text-[28px] font-extralight text-ink">{credits.unlimited ? t("Illimités") : fmtInt(Math.max(credits.available, 0))}</div>
           {credits.held > 0 && <div className="text-xs text-muted">{t("{n} réservés en cours", { n: fmtInt(credits.held) })}</div>}
         </Link>
       )}

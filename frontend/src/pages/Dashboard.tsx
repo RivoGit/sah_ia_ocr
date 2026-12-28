@@ -9,7 +9,7 @@ import { reducedMotion } from "@/lib/motion";
 import type { Credits, Doc } from "@/lib/types";
 import { EmptyState, StatusBadge } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
-import { CreditGauge, Num } from "@/components/CreditGauge";
+import { CreditGauge, Num, UNLIMITED_NOTE } from "@/components/CreditGauge";
 
 interface DashboardData {
   credits: Credits;
@@ -89,24 +89,28 @@ export default function Dashboard() {
           <div className="my-auto py-5">
             <CreditGauge credits={data.credits} monthly={data.monthly_credits} />
           </div>
-          <dl className="w-full space-y-1.5 text-[13.5px]">
-            <div className="flex justify-between">
-              <dt className="text-muted">{t("Abonnement")}</dt>
-              <dd className="tabular-nums text-ink">{t("{n} sur {total}", { n: fmtInt(Math.max(data.credits.monthly, 0)), total: fmtInt(data.monthly_credits) })}</dd>
-            </div>
-            {data.credits.pack > 0 && (
+          {data.credits.unlimited ? (
+            <p className="text-center text-[13.5px] text-muted">{t(UNLIMITED_NOTE)}</p>
+          ) : (
+            <dl className="w-full space-y-1.5 text-[13.5px]">
               <div className="flex justify-between">
-                <dt className="text-muted">{t("Packs")}</dt>
-                <dd className="tabular-nums text-ink">{fmtInt(data.credits.pack)}</dd>
+                <dt className="text-muted">{t("Abonnement")}</dt>
+                <dd className="tabular-nums text-ink">{t("{n} sur {total}", { n: fmtInt(Math.max(data.credits.monthly, 0)), total: fmtInt(data.monthly_credits) })}</dd>
               </div>
-            )}
-            {data.credits.held > 0 && (
-              <div className="flex justify-between">
-                <dt className="text-muted">{t("Réservés en cours")}</dt>
-                <dd className="tabular-nums text-ink">{fmtInt(data.credits.held)}</dd>
-              </div>
-            )}
-          </dl>
+              {data.credits.pack > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">{t("Packs")}</dt>
+                  <dd className="tabular-nums text-ink">{fmtInt(data.credits.pack)}</dd>
+                </div>
+              )}
+              {data.credits.held > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">{t("Réservés en cours")}</dt>
+                  <dd className="tabular-nums text-ink">{fmtInt(data.credits.held)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         </section>
 
         <section className="card order-1 flex flex-col overflow-hidden xl:order-2">

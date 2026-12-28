@@ -198,7 +198,7 @@ class CreditLedger(Base):
     )
     user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     amount: Mapped[int] = mapped_column(Integer)
-    bucket: Mapped[str] = mapped_column(String(10))  # monthly | pack
+    bucket: Mapped[str] = mapped_column(String(10))  # monthly | pack | unlimited (compte admin, hors soldes)
     kind: Mapped[str] = mapped_column(String(30))
     # grant_signup | grant_monthly | purchase | bonus | usage | refund | expiration | adjustment
     description: Mapped[str] = mapped_column(String(255), default="")

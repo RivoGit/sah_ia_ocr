@@ -108,7 +108,7 @@ stripe listen --forward-to localhost:8000/api/billing/webhook/stripe
 | Classification, contrôles, révision, exports | gratuit |
 | Échec du traitement | non débité |
 
-Les crédits sont **réservés** à l'import, **débités au coût réel** en fin de traitement, **libérés** en cas d'échec. Registre en ajout seul (`credit_ledger`). Le coût OpenAI réel de chaque traitement est enregistré dans `llm_usage`.
+Les crédits sont **réservés** à l'import, **débités au coût réel** en fin de traitement, **libérés** en cas d'échec. Registre en ajout seul (`credit_ledger`). Le compte d'un super-administrateur (organisations et utilisateurs compris) est **illimité** : sa consommation est suivie sans être débitée. Le coût OpenAI réel de chaque traitement est enregistré dans `llm_usage`.
 
 ## OCR Assistant
 

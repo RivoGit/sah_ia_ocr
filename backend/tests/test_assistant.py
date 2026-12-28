@@ -158,7 +158,7 @@ def test_assistant_api(monkeypatch):
     from app.core.config import settings
     from app.core.database import system_session
     from app.main import app
-    from app.models import CreditHold, now_utc
+    from app.models import CreditHold, User, now_utc
     from app.services import accounts, credits
     from app.services.assistant import chat
 
@@ -223,5 +223,22 @@ def test_assistant_api(monkeypatch):
         db.commit()
         assert db.scalar(select(CreditHold.status).where(CreditHold.document_id == orphan)) == "released"
         assert credits.balances(db, account)["available"] == rest
+
+        # compte d'un super-administrateur : illimité même sans crédit disponible, consommation suivie hors soldes
+        assert credits.reserve(db, account, orphan, rest)
+        db.commit()
+        monkeypatch.setattr(chat, "call_json", lambda **kw: json.loads(json.dumps(ANSWER)))
+        user = db.get(User, uuid.UUID(client.get("/api/auth/me", headers=h).json()["user"]["id"]))
+        assert chat_post().status_code == 402 and available()["unlimited"] is False
+        user.is_superadmin = True
+        db.commit()
+        r = chat_post()
+        assert r.status_code == 200 and r.json()["credits_charged"] == 2 and r.json()["credits"]["unlimited"] is True
+        assert available()["total"] == rest and available()["held"] == rest
+        line = client.get("/api/billing/summary", headers=h).json()["ledger"][0]
+        assert (line["bucket"], line["amount"]) == ("unlimited", -2)
+        user.is_superadmin = False  # redevenu ordinaire : ses propres crédits, intacts, s'appliquent de nouveau
+        db.commit()
+        assert chat_post().status_code == 402 and available()["total"] == rest
     finally:
         db.close()
