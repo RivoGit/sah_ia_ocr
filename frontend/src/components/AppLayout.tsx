@@ -13,6 +13,7 @@ import OrgSwitcher from "./OrgSwitcher";
 import { Alert, EmptyState, Spinner } from "./ui";
 import { t, tk } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
+import PriceAlert from "@/pages/admin/PriceAlert";
 
 /** show : visible selon le compte (organisation ouverte, propriétaire, plan). */
 const NAV: { to: string; label: string; icon: typeof Shapes; end?: boolean; show?: (me: Me) => boolean }[] = [
@@ -183,11 +184,14 @@ export default function AppLayout() {
             <Link to="/app/billing" className="link text-sm">{t("Voir les plans")}</Link>
           </div>
         )}
-        <main className="relative min-w-0 flex-1 overflow-y-auto">
-          <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
-            {page}
-          </div>
-        </main>
+        <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+          {me.user.is_superadmin && <PriceAlert />}
+          <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
+            <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
+              {page}
+            </div>
+          </main>
+        </div>
       </div>
       {me.workspace && <OcrAssistant key={orgId} />}
     </div>

@@ -55,7 +55,8 @@ sauvegarde ci-dessus avant : le retour en arrière est refusé dès qu'une deuxi
 Les invitations partent par e-mail si `SMTP_HOST` est renseigné ; sinon le propriétaire transmet lui-même le lien.
 
 **Modèles OpenAI (migration `0006_app_settings`)** : elle s'applique seule, sans nouvelle variable. Les modèles et leurs prix
-se choisissent dans Administration → Vue d'ensemble.
+se choisissent dans Administration → Vue d'ensemble. Le `worker` relit chaque jour les prix publics d'OpenAI : il doit pouvoir
+joindre `developers.openai.com` (port 443), en plus de `api.openai.com`.
 
 OCR Assistant n'ajoute aucune variable : il utilise `OPENAI_API_KEY`. Pour lire les liens envoyés par les utilisateurs,
 le conteneur `backend` doit pouvoir sortir sur Internet (ports 80 et 443) ; les adresses privées, dont celles des

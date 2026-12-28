@@ -23,6 +23,7 @@ const CATEGORIES = [
   { value: "", label: tk("Toutes les actions") },
   { value: "auth.", label: tk("Connexions et comptes") },
   { value: "admin.", label: tk("Actions des administrateurs") },
+  { value: "system.", label: tk("Actions automatiques") },
   { value: "data.", label: tk("Exports de données") },
   { value: "document.", label: tk("Suppressions de documents") },
   { value: "billing.", label: tk("Abonnements et achats") },

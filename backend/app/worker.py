@@ -14,7 +14,7 @@ from sqlalchemy import select, text
 from app.core.config import settings
 from app.core.database import system_session
 from app.models import Document, Job, Plan, Subscription, Workspace, now_utc
-from app.services import credits, gdpr
+from app.services import ai_models, ai_prices, credits, gdpr
 from app.services.ocr.pipeline import process_document
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s : %(message)s")
@@ -135,6 +135,16 @@ def purge() -> None:
         db.close()
 
 
+def follow_ai_prices() -> None:
+    """Prix publics d'OpenAI, relus une fois par jour."""
+    db = system_session()
+    try:
+        if ai_prices.due(db):
+            ai_models.refresh_prices(db)
+    finally:
+        db.close()
+
+
 def maintenance_loop() -> None:
     last_purge = 0.0
     while not _stop.is_set():
@@ -145,6 +155,7 @@ def maintenance_loop() -> None:
             if time.monotonic() - last_purge > 3600:  # purge horaire
                 purge()
                 last_purge = time.monotonic()
+            follow_ai_prices()
         except Exception:
             log.exception("Erreur de maintenance")
         _stop.wait(60)

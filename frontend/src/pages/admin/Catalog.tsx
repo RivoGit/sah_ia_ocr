@@ -200,7 +200,7 @@ export function AdminPlans() {
         {t("Les changements s'appliquent immédiatement à la page de tarifs. Les crédits mensuels modifiés s'appliquent au prochain renouvellement de chaque abonné. Avec Stripe, un nouveau prix crée automatiquement un nouveau tarif Stripe au prochain achat.")}
         {" "}{t("Les textes des plans sont saisis en français ; la traduction anglaise affichée aux clients se gère dans le code (backend/app/i18n.py).")}
       </p>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
         {data.map((p) => <PlanCard key={p.code} plan={p} />)}
       </div>
     </div>

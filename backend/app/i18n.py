@@ -110,6 +110,8 @@ EN: dict[str, str] = {
     "Modèle introuvable": "Template not found",
     "Modèle invalide": "Invalid template",
     "Modèle système introuvable": "System template not found",
+    "Les prix d'OpenAI n'ont pas pu être lus : les derniers prix connus restent utilisés":
+        "OpenAI prices could not be read: the last known prices stay in use",
     "Montant nul": "Amount is zero",
     "Page introuvable": "Page not found",
     "Plan introuvable": "Plan not found",
@@ -164,6 +166,7 @@ EN: dict[str, str] = {
     "Admin : choix des modèles OpenAI": "Admin: OpenAI models chosen",
     "Admin : ajustement de crédits": "Admin: credit adjustment",
     "Admin : changement de plan": "Admin: plan change",
+    "Automatique : nouveaux prix OpenAI": "Automatic: new OpenAI prices",
     "Admin : modification d'un plan": "Admin: plan edited",
     "Admin : création d'un modèle système": "Admin: system template created",
     "Admin : modification d'un modèle système": "Admin: system template edited",

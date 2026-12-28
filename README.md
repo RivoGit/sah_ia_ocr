@@ -126,9 +126,16 @@ l'utilisateur le crée d'un clic, l'ajuste, ou demande une modification.
 Administration → Vue d'ensemble → **Choisir les modèles** : un modèle pour le mode Rapide (et la détection du type de
 document), un pour le mode Précis, un pour OCR Assistant, avec leurs prix par million de tokens. Un nouveau modèle est
 essayé pour de vrai avant l'enregistrement (`probe` dans `app/services/ocr/llm.py`) ; l'API et le worker l'utilisent ensuite
-sans redémarrage. Les prix sont préremplis avec ceux publiés par OpenAI (`PRICES` dans `app/services/ai_models.py`, à mettre à
-jour quand OpenAI change ses tarifs). Le choix est gardé en base (`app_settings`) et remplace alors les variables `OPENAI_MODEL_*` et
+sans redémarrage. Le choix est gardé en base (`app_settings`) et remplace alors les variables `OPENAI_MODEL_*` et
 `OPENAI_PRICE_*` de `.env`, qui ne servent que de valeurs de départ. La clé reste dans `.env`.
+
+Les prix suivent OpenAI automatiquement (`app/services/ai_prices.py`) : le worker relit chaque jour la version texte de la
+[page officielle des prix](https://developers.openai.com/api/docs/pricing) (niveau Standard) et les garde en base. Un nouveau prix
+s'applique aux traitements suivants, les coûts déjà enregistrés ne changent pas, et le journal d'audit note tout changement qui
+touche un modèle en service. Un bandeau latéral, visible des seuls administrateurs, montre alors l'ancien et le nouveau prix avec
+un lien vers les abonnements, jusqu'à ce que l'un d'eux le masque. Si la page est injoignable ou change de forme, les derniers prix connus restent utilisés,
+l'administration l'affiche et un nouvel essai a lieu chaque heure. Dans la même fenêtre : « Relire les prix » les relit
+tout de suite, et décocher le suivi permet de les saisir à la main. Les crédits demandés aux clients ne changent jamais seuls.
 
 ## Organisations et utilisateurs (plans Pro et Business)
 

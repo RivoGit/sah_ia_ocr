@@ -7,7 +7,7 @@ import httpx
 import openai
 import pytest
 
-from app.services import ai_models
+from app.services import ai_models, ai_prices
 from app.services.ocr import llm
 
 PASSWORD = "motdepasse123"
@@ -88,6 +88,56 @@ def test_available_models_keeps_document_models(monkeypatch):
     assert llm.available_models() == ["gpt-4.1", "gpt-6-luna", "o3"]
 
 
+PRICE_PAGE = """# Pricing
+Prices per 1M tokens.
+
+### Standard pricing data
+
+| Model | Short context input | Short context cached input | Short context output | Long context input | Long context output |
+| --- | --- | --- | --- | --- | --- |
+| gpt-a (<272K context length) | $5.00 | $0.50 | $30.00 | $10.00 | $45.00 |
+| gpt-b | $0.10 | - | $0.50 | - | - |
+| gpt-sans-prix | - | - | $0.50 | - | - |
+
+| Model | Input | Output | Cached input |
+| --- | --- | --- | --- |
+| gpt-c | $2 | $8.00 | $0.50 |
+| gpt-d | $0.15 | $0.60 | $0.075 |
+| gpt-e-mini | $1.25 | $10.00 | - |
+| gpt-gratuit | $0.00 | $0.00 | - |
+
+| Tool | Input | Output |
+| --- | --- | --- |
+| recherche | $1.00 | $1.00 |
+
+### Batch pricing data
+
+| Model | Input | Output |
+| --- | --- | --- |
+| gpt-c | $1.00 | $4.00 |
+| gpt-batch | $1.00 | $4.00 |
+"""
+
+
+def test_price_page():
+    assert ai_prices.parse(PRICE_PAGE) == {"gpt-a": (5, 30), "gpt-b": (0.1, 0.5), "gpt-c": (2, 8), "gpt-d": (0.15, 0.6),
+                                           "gpt-e-mini": (1.25, 10)}
+    for broken in ("", "<html></html>", PRICE_PAGE.replace("### Standard", "### Normal"), PRICE_PAGE.replace("1M tokens", "1K tokens"),
+                   PRICE_PAGE.replace("| Model | Input", "| Model | Entry")):
+        with pytest.raises(ai_prices.PriceError):
+            ai_prices.parse(broken)
+
+
+def test_price_page_unreachable(monkeypatch):
+    def get(url, **kw):
+        assert url.startswith("https://developers.openai.com/")
+        return httpx.Response(503, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", get)
+    with pytest.raises(ai_prices.PriceError, match="injoignable"):
+        ai_prices.fetch()
+
+
 @pytest.mark.skipif(not os.environ.get("TEST_DATABASE_URL"), reason="TEST_DATABASE_URL non défini")
 def test_admin_chooses_models(monkeypatch):
     from fastapi.testclient import TestClient
@@ -114,9 +164,7 @@ def test_admin_chooses_models(monkeypatch):
         assert client.get("/api/admin/ai-models/available", headers=adm).json()["models"] == []  # pas de clé OpenAI dans les tests
         with monkeypatch.context() as m:
             m.setattr(llm, "available_models", lambda: ["gpt-5.6-luna", "gpt-inconnu"])
-            assert client.get("/api/admin/ai-models/available", headers=adm).json()["models"] == [
-                {"model": "gpt-5.6-luna", "price_in": 0.2, "price_out": 1.2},
-                {"model": "gpt-inconnu", "price_in": None, "price_out": None}]
+            assert client.get("/api/admin/ai-models/available", headers=adm).json()["models"] == ["gpt-5.6-luna", "gpt-inconnu"]
 
         tried = []
 
@@ -155,10 +203,76 @@ def test_admin_chooses_models(monkeypatch):
         assert ai_models.choice("fast") == ai_models.AiModel("gpt-neuf", 0.6, 2, temperature=False)
         entry = client.get("/api/admin/audit?action=admin.ai_models", headers=adm).json()["items"][0]
         assert entry["details"] == {"fast": "gpt-neuf → gpt-neuf (0.6 $ / 2 $)"}
+
+        # suivi des prix : un changement d'OpenAI s'applique aux modèles en service et il est noté dans le journal
+        refresh = "/api/admin/ai-models/prices/refresh"
+        assert client.post(refresh, headers=headers[False]).status_code == 403
+        model, page = settings.openai_model_accurate, {f"gpt-t{i}": (1, 2) for i in range(5)}
+        monkeypatch.setattr(ai_prices, "fetch", lambda: page | {model: (1.5, 6)})
+        assert ai_prices.due(db)
+        db.rollback()
+        out = client.post(refresh, headers=adm).json()
+        assert out["prices"][model] == {"price_in": 1.5, "price_out": 6} and not out["prices_error"] and "T" in out["prices_checked_at"]
+        assert ai_models.choice("accurate") == ai_models.AiModel(model, 1.5, 6)
+        assert ai_models.choice("fast") == ai_models.AiModel("gpt-neuf", 0.6, 2, temperature=False)  # absent de la page : prix saisi
+        entries = client.get("/api/admin/audit?action=system.", headers=adm).json()
+        assert entries["items"][0]["details"] == {model: "2 $ / 8 $ → 1.5 $ / 6 $"}
+
+        # bandeau : visible des seuls administrateurs, un seul écart si le prix bouge encore, masqué une fois vu
+        seen = "/api/admin/ai-models/prices/seen"
+        change = out["price_changes"][0]
+        assert out["price_changes"] == [{"model": model, "roles": ["accurate"], "at": change["at"],
+                                         "before": {"price_in": 2, "price_out": 8}, "after": {"price_in": 1.5, "price_out": 6}}]
+        assert client.post(seen, headers=headers[False], json={"until": change["at"]}).status_code == 403
+        with monkeypatch.context() as m:
+            m.setattr(ai_prices, "fetch", lambda: page | {model: (3, 12)})
+            again = client.post(refresh, headers=adm).json()["price_changes"][0]
+            assert again["before"] == {"price_in": 2, "price_out": 8} and again["after"] == {"price_in": 3, "price_out": 12}
+            assert client.post(seen, headers=adm, json={"until": change["at"]}).json()["price_changes"] == [again]  # arrivé depuis : gardé
+            m.setattr(ai_prices, "fetch", lambda: page | {model: (2, 8)})
+            assert client.post(refresh, headers=adm).json()["price_changes"] == []  # revenu au prix de départ
+        out = client.post(refresh, headers=adm).json()
+        assert client.post(seen, headers=adm, json={"until": out["price_changes"][0]["at"]}).json()["price_changes"] == []
+        out["price_changes"] = []
+        entries = client.get("/api/admin/audit?action=system.", headers=adm).json()
+        client.post(refresh, headers=adm)  # rien de nouveau : rien dans le journal
+        assert client.get("/api/admin/audit?action=system.", headers=adm).json()["total"] == entries["total"]
+        assert not ai_prices.due(db)
+        db.rollback()
+
+        # page illisible : prix gardés, avertissement, nouvel essai une heure plus tard ; un modèle retiré garde son prix
+        def broken():
+            raise ai_prices.PriceError("page changée")
+
+        with monkeypatch.context() as m:
+            m.setattr(ai_prices, "fetch", broken)
+            assert client.post(refresh, headers=adm).status_code == 502
+            after = client.get("/api/admin/ai-models", headers=adm).json()
+            assert after == {**out, "prices_checked_at": after["prices_checked_at"], "prices_error": True}
+            now = ai_prices.now_utc()
+            assert not ai_prices.due(db)
+            m.setattr(ai_prices, "now_utc", lambda: now + ai_prices.RETRY_AFTER)
+            assert ai_prices.due(db)
+            db.rollback()
+        monkeypatch.setattr(ai_prices, "fetch", lambda: page)
+        client.post(refresh, headers=adm)
+        assert ai_models.choice("accurate").price_in == 1.5
+
+        # prix saisis à la main : ils ne suivent plus OpenAI
+        manual = {**good, "auto_prices": False, "accurate": {"model": model, "price_in": 3, "price_out": 9}}
+        assert client.put("/api/admin/ai-models", headers=adm, json=manual).json()["auto_prices"] is False
+        client.post(refresh, headers=adm)
+        assert ai_models.choice("accurate") == ai_models.AiModel(model, 3, 9)
+        monkeypatch.setattr(ai_prices, "fetch", lambda: page | {model: (4, 16)})  # l'administrateur est prévenu quand même
+        assert client.post(refresh, headers=adm).json()["price_changes"][0]["after"] == {"price_in": 4, "price_out": 16}
+        assert ai_models.choice("accurate").price_in == 3
+        entry = client.get("/api/admin/audit?action=admin.ai_models", headers=adm).json()["items"][0]
+        assert entry["details"] == {"accurate": f"{model} → {model} (3 $ / 9 $)", "prices": "saisis à la main"}
     finally:
         db.rollback()
-        row = db.get(AppSetting, ai_models.KEY)
-        if row:
-            db.delete(row)
-            db.commit()
+        for key in (ai_models.KEY, ai_prices.KEY):
+            row = db.get(AppSetting, key)
+            if row:
+                db.delete(row)
+        db.commit()
         db.close()

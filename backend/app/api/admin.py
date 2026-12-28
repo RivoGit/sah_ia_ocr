@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from sqlalchemy import Date, cast, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -29,7 +29,7 @@ from app.models import (
     now_utc,
 )
 from app.core.config import settings
-from app.services import ai_models, audit, billing, credits, organizations, sessions, tokens
+from app.services import ai_models, ai_prices, audit, billing, credits, organizations, sessions, tokens
 from app.services.ocr import llm
 from app.i18n import tr
 from app.services.audit import ACTIONS
@@ -358,33 +358,53 @@ class AiModelsIn(BaseModel):
     fast: AiModelIn
     accurate: AiModelIn
     assistant: AiModelIn
+    auto_prices: bool = True  # suivre les prix publiés par OpenAI ; sinon, les prix saisis s'appliquent
 
 
-def _ai_models_out(models: dict[str, ai_models.AiModel]) -> dict:
-    return {role: asdict(m) for role, m in models.items()}
+def _ai_models_out(db: Session) -> dict:
+    return {**{role: asdict(m) for role, m in ai_models.current(db).items()}, "auto_prices": ai_models.auto_prices(db),
+            "prices": {m: {"price_in": i, "price_out": o} for m, (i, o) in ai_prices.known(db).items()}, **ai_prices.status(db),
+            "price_changes": ai_models.price_changes(db)}
 
 
 @router.get("/ai-models")
 def get_ai_models(a: Admin = Depends(get_admin)) -> dict:
-    return _ai_models_out(ai_models.current(a.db))
+    return _ai_models_out(a.db)
+
+
+@router.post("/ai-models/prices/refresh")
+def refresh_ai_prices(a: Admin = Depends(get_admin)) -> dict:
+    """Relit tout de suite les prix d'OpenAI, sans attendre la lecture quotidienne du worker."""
+    if not ai_models.refresh_prices(a.db):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY,
+                            "Les prix d'OpenAI n'ont pas pu être lus : les derniers prix connus restent utilisés")
+    return _ai_models_out(a.db)
+
+
+class PricesSeenIn(BaseModel):
+    until: AwareDatetime  # date du dernier changement affiché
+
+
+@router.post("/ai-models/prices/seen")
+def ai_prices_seen(body: PricesSeenIn, a: Admin = Depends(get_admin)) -> dict:
+    """Retire du bandeau les changements de prix que l'administrateur vient de voir."""
+    ai_prices.mark_seen(a.db, body.until)
+    return _ai_models_out(a.db)
 
 
 @router.get("/ai-models/available")
 def available_ai_models(a: Admin = Depends(get_admin)) -> dict:
-    """Modèles du compte OpenAI et leur prix public (null s'il n'est pas connu) ; une panne d'OpenAI donne une liste vide."""
+    """Modèles du compte OpenAI ; une panne d'OpenAI donne une liste vide."""
     try:
-        names = llm.available_models()
+        return {"models": llm.available_models()}
     except (llm.LlmError, llm.openai.OpenAIError):
-        names = []
-    prices = {m: ai_models.PRICES.get(m, (None, None)) for m in names}
-    return {"prices_date": ai_models.PRICES_DATE,
-            "models": [{"model": m, "price_in": i, "price_out": o} for m, (i, o) in prices.items()]}
+        return {"models": []}
 
 
 @router.put("/ai-models")
 def update_ai_models(body: AiModelsIn, a: Admin = Depends(get_admin)) -> dict:
     """Chaque modèle qui n'est pas déjà en service est essayé pour de vrai ; rien n'est enregistré si l'un d'eux échoue."""
-    before = ai_models.current(a.db)
+    before, before_auto = ai_models.current(a.db), ai_models.auto_prices(a.db)
     a.db.commit()  # pas de transaction ouverte pendant les appels à OpenAI
     known = {m.model: m.temperature for m in before.values()}
     asked = {role: getattr(body, role) for role in ai_models.ROLES}
@@ -394,12 +414,14 @@ def update_ai_models(body: AiModelsIn, a: Admin = Depends(get_admin)) -> dict:
             known |= dict(zip(new, pool.map(llm.probe, new), strict=True))
     except llm.LlmError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-    after = {role: ai_models.AiModel(m.model, m.price_in, m.price_out, known[m.model]) for role, m in asked.items()}
-    ai_models.save(a.db, after)
+    ai_models.save(a.db, {role: ai_models.AiModel(m.model, m.price_in, m.price_out, known[m.model]) for role, m in asked.items()},
+                   body.auto_prices)
+    details = {role: f"{before[role].model} → {ai_models.label(m)}" for role, m in ai_models.current(a.db).items() if m != before[role]}
+    if body.auto_prices != before_auto:
+        details["prices"] = "suivi automatique" if body.auto_prices else "saisis à la main"
     audit.record("admin.ai_models_update", actor=a.user, target_type="settings", target_id=ai_models.KEY,
-                 details={role: f"{before[role].model} → {m.model} ({m.price_in:g} $ / {m.price_out:g} $)"
-                          for role, m in after.items() if m != before[role]})
-    return _ai_models_out(after)
+                 details=details)
+    return _ai_models_out(a.db)
 
 
 # ---------------------------------------------------------------- modèles système
