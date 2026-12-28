@@ -157,7 +157,7 @@ function Panel({ info, enabled, onAdjust }: { info?: AssistantInfo; enabled: boo
   const [drag, setDrag] = useState(false);
   const maxFiles = info?.max_files ?? 4;
   const maxMb = info?.max_file_mb ?? 10;
-  const perMessage = info?.credits_message ?? 1;
+  const perMessage = info?.credits_message ?? 2;
   const perSource = info?.credits_source ?? 1;
   const ready = !s.pending && (!!s.input.trim() || s.files.length > 0);
   const cost = perMessage + (s.files.length + countLinks(s.input)) * perSource;
@@ -360,7 +360,7 @@ function Panel({ info, enabled, onAdjust }: { info?: AssistantInfo; enabled: boo
                 <span className="oa-soft flex-1 text-right text-xs">
                   {ready
                     ? plural(cost, "{n} crédit", "{n} crédits")
-                    : t("Message : {m} crédit · fichier ou lien : +{s}", { m: perMessage, s: perSource })}
+                    : t("Message : {m} crédits · fichier ou lien : +{s}", { m: perMessage, s: perSource })}
                 </span>
                 <button type="submit" className="oa-cta grid h-9 w-9 place-items-center" disabled={!ready} aria-label={t("Envoyer")} title={t("Envoyer")}>
                   <ArrowUp className="h-[18px] w-[18px]" strokeWidth={2.4} />

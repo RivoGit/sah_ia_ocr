@@ -184,19 +184,19 @@ def test_assistant_api(monkeypatch):
     assert chat_post().status_code == 402
     assert client.post("/api/assistant/chat", data={"payload": "{}"}).status_code == 401
 
-    # plan Pro : 1 crédit le message, +1 par fichier
+    # plan Pro : 2 crédits le message, +1 par fichier
     client.post("/api/billing/checkout", headers=h, json={"kind": "plan", "code": "pro", "interval": "month"})
     assert client.get("/api/assistant", headers=h).json()["enabled"] is True
     start = available()["available"]
     body = chat_post().json()
-    assert body["credits_charged"] == 1 and body["action"] == "new" and body["draft"]["fields"][0]["key"] == "total"
+    assert body["credits_charged"] == 2 and body["action"] == "new" and body["draft"]["fields"][0]["key"] == "total"
     r = chat_post("", files=[("files", ("a.csv", b"Compte;Debit\n401;1\n", "text/csv"))], draft=body["draft"],
                   history=[{"role": "user", "text": "Bonjour"}, {"role": "assistant", "text": "Voici", "notes": "entetes"}])
-    assert r.json()["credits_charged"] == 2, r.text
+    assert r.json()["credits_charged"] == 3, r.text
     assert "entetes" in seen["history"][1]["content"] and "401;1" in seen["user_content"][-1]["text"]
-    assert available()["available"] == start - 3 and available()["held"] == 0
+    assert available()["available"] == start - 5 and available()["held"] == 0
     ledger = client.get("/api/billing/summary", headers=h).json()["ledger"]
-    assert ledger[0]["description"] == "OCR Assistant" and ledger[0]["amount"] == -2
+    assert ledger[0]["description"] == "OCR Assistant" and ledger[0]["amount"] == -3
 
     # échecs : rien n'est débité ni laissé en réserve
     assert chat_post("lis http://127.0.0.1/secret").status_code == 422
@@ -204,7 +204,7 @@ def test_assistant_api(monkeypatch):
     monkeypatch.setattr(chat, "call_json", lambda **kw: 1 / 0)
     r = chat_post()
     assert r.status_code == 502 and "Aucun crédit" in r.json()["detail"]
-    assert available()["available"] == start - 3 and available()["held"] == 0
+    assert available()["available"] == start - 5 and available()["held"] == 0
 
     # le brouillon s'enregistre par la route habituelle des modèles
     r = client.post("/api/templates", headers=h, json=body["draft"])

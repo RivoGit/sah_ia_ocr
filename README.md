@@ -104,7 +104,7 @@ stripe listen --forward-to localhost:8000/api/billing/webhook/stripe
 | Page scannée ou photo | 2 / page |
 | Tableau de lignes | +1 / page |
 | Mode Précis | × 2 |
-| OCR Assistant (plans Pro et Business) | 1 / message, +1 / fichier ou lien |
+| OCR Assistant (plans Pro et Business) | 2 / message, +1 / fichier ou lien |
 | Classification, contrôles, révision, exports | gratuit |
 | Échec du traitement | non débité |
 

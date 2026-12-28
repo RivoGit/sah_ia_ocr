@@ -497,7 +497,7 @@ export const EN: Record<string, string> = {
   "Décrivez votre modèle, collez une capture…": "Describe your template, paste a screenshot…",
   "Votre message": "Your message",
   "Joindre un fichier ou une capture": "Attach a file or a screenshot",
-  "Message : {m} crédit · fichier ou lien : +{s}": "Message: {m} credit · file or link: +{s}",
+  "Message : {m} crédits · fichier ou lien : +{s}": "Message: {m} credits · file or link: +{s}",
   "Envoyer": "Send",
   "Déposez vos fichiers ici": "Drop your files here",
   "Fermer OCR Assistant": "Close OCR Assistant",

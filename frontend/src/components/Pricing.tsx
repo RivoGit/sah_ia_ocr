@@ -77,7 +77,7 @@ export function CreditRules() {
     [t("Page scannée ou photo"), t("2 crédits")],
     [t("Tableau de lignes extrait"), t("+1 / page")],
     [t("Mode Précis (double lecture)"), "× 2"],
-    [t("OCR Assistant, par message (plans Pro et Business)"), t("1 crédit")],
+    [t("OCR Assistant, par message (plans Pro et Business)"), t("2 crédits")],
     [t("Fichier ou lien envoyé à OCR Assistant"), t("+1 chacun")],
     [t("Classification, contrôles, révision, exports"), t("Gratuit")],
     [t("Traitement en échec"), t("Remboursé")],
