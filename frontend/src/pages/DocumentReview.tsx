@@ -7,7 +7,7 @@ import { api, blobUrl, download } from "@/lib/api";
 import { fmtAmount, fmtDate, parseAmount } from "@/lib/format";
 import type { Doc, Extraction, Field, FieldValue, Issue, Row, Template } from "@/lib/types";
 import { AutoCell } from "@/components/AutoCell";
-import { Alert, ConfidenceDot, Modal, Segmented, Spinner, StatusBadge } from "@/components/ui";
+import { Alert, ConfidenceDot, Loading, Modal, Segmented, Spinner, StatusBadge } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
 
 interface DocResponse {
@@ -81,9 +81,7 @@ function Viewer({ doc, hits, page, setPage }: { doc: Doc; hits: Hit[]; page: num
       <div className="flex-1 overflow-auto bg-surface p-3">
         <div ref={areaRef} className={clsx("h-full w-full", zoom === 1 && "flex items-center justify-center")}>
           {isLoading || !url ? (
-            <div className="grid h-full place-items-center text-muted">
-              <Spinner className="h-6 w-6" />
-            </div>
+            <div className="ui-skel mx-auto h-full !rounded" style={{ width: fitWidth || "60%" }} aria-busy="true" aria-label={t("Chargement")} />
           ) : (
             <div className="relative mx-auto shadow-card" style={{ width: width || "100%" }}>
               <img
@@ -98,10 +96,11 @@ function Viewer({ doc, hits, page, setPage }: { doc: Doc; hits: Hit[]; page: num
               {pageHits.map((h, i) => (
                 <div
                   key={i}
-                  className="absolute rounded-[3px] bg-star/30 ring-2 ring-brand"
+                  className="ui-hit absolute"
                   style={{ left: `${h.x * 100}%`, top: `${h.y * 100}%`, width: `${h.w * 100}%`, height: `${h.h * 100}%` }}
                 />
               ))}
+              {(doc.status === "queued" || doc.status === "processing") && <div className="ui-scan" />}
             </div>
           )}
         </div>
@@ -315,9 +314,7 @@ export default function DocumentReview() {
 
   if (isLoading)
     return (
-      <div className="grid h-64 place-items-center text-muted">
-        <Spinner className="h-6 w-6" />
-      </div>
+      <Loading page />
     );
   if (error || !data) return <Alert tone="error">{(error as Error)?.message || t("Document introuvable")}</Alert>;
 
@@ -337,8 +334,8 @@ export default function DocumentReview() {
           <Link to="/app/documents" className="mb-2 inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
             <ArrowLeft className="h-3.5 w-3.5" /> {t("Documents")}
           </Link>
-          <h1 className="truncate text-[28px] leading-tight md:text-[32px]">{doc.filename}</h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+          <h1 className="truncate text-[32px] leading-tight tracking-[-.02em] md:text-[42px]" title={doc.filename}>{doc.filename}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[14.5px] text-muted">
             <StatusBadge status={doc.status} label={doc.status_label} />
             <span>{data.template?.name || t("Modèle en cours de détection")}</span>
             <span>· {plural(doc.page_count, "{n} page", "{n} pages")}</span>
@@ -383,7 +380,7 @@ export default function DocumentReview() {
 
         <div className="min-w-0 space-y-5">
           {issues.length > 0 && (
-            <div className="card border-star/40 p-4">
+            <div className="card border-star/40 bg-star/5 p-5">
               <div className="mb-2 flex items-center gap-2 text-sm font-medium text-warn">
                 <AlertTriangle className="h-4 w-4" /> {plural(issues.length, "{n} point à vérifier", "{n} points à vérifier")}
               </div>
@@ -398,8 +395,8 @@ export default function DocumentReview() {
           )}
 
           {data.extraction && scalars.length > 0 && (
-            <div className="card p-5">
-              <h2 className="mb-4 text-xl">{t("Informations")}</h2>
+            <div className="card p-5 md:p-6">
+              <h2 className="mb-5 text-[24px]">{t("Informations")}</h2>
               <div className="grid gap-x-4 gap-y-3.5 sm:grid-cols-2">
                 {scalars.map((f) => {
                   const v = draft[f.key] || { value: null, confidence: 0 };
@@ -437,10 +434,10 @@ export default function DocumentReview() {
 
           {data.extraction &&
             tables.map((f) => (
-              <div key={f.key} className="card p-5">
+              <div key={f.key} className="card p-5 md:p-6">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-xl">{f.label}</h2>
+                    <h2 className="text-[24px]">{f.label}</h2>
                     <span className="text-xs text-muted">{t("Double-clic sur une cellule pour la retrouver dans le document")}</span>
                   </div>
                   <Segmented

@@ -30,7 +30,7 @@ export function PricingCards({
           ]}
         />
       </div>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="ui-plans grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {plans.map((p) => {
           const featured = p.code === "pro";
           const price = interval === "year" ? p.price_yearly_cents : p.price_monthly_cents;
@@ -39,7 +39,7 @@ export function PricingCards({
               key={p.code}
               className={clsx(
                 "card relative flex flex-col p-6",
-                featured && "border-brand/40 shadow-card",
+                featured && "plan-featured border-brand/40 shadow-card",
                 currentCode === p.code && "ring-2 ring-brand/30",
               )}
             >
@@ -83,7 +83,7 @@ export function CreditRules() {
     [t("Traitement en échec"), t("Remboursé")],
   ];
   return (
-    <div className="card divide-y divide-line">
+    <div className="card ui-list divide-y divide-line">
       {rules.map(([a, b]) => (
         <div key={a} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
           <span>{a}</span>

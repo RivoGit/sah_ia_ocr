@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, fmtInt, fmtMoney } from "@/lib/format";
 import type { Credits, Doc } from "@/lib/types";
-import { Alert, Spinner, StatCard, StatusBadge } from "@/components/ui";
+import { Alert, Loading, StatCard, StatStrip, StatusBadge } from "@/components/ui";
 import { locale, plural, t } from "@/lib/i18n";
 
 interface AdminUser {
@@ -48,7 +48,7 @@ export function AdminUsers() {
   });
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl">{t("Utilisateurs")} {data && <span className="text-base text-muted">({data.total})</span>}</h2>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
@@ -56,12 +56,12 @@ export function AdminUsers() {
         </div>
       </div>
       {isLoading ? (
-        <div className="grid h-40 place-items-center text-muted"><Spinner className="h-6 w-6" /></div>
+        <Loading />
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="ui-table w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="px-5 py-3 font-medium">{t("Utilisateur")}</th>
                 <th className="px-3 py-3 font-medium">{t("Organisations")}</th>
                 <th className="px-3 py-3 font-medium">{t("Plan")}</th>
@@ -153,7 +153,7 @@ export function AdminUserDetail() {
     onError: fail,
   });
 
-  if (!data) return <div className="grid h-64 place-items-center text-muted"><Spinner className="h-6 w-6" /></div>;
+  if (!data) return <Loading />;
   const self = me?.user.id === data.id;
   const owner = data.members.find((m) => m.role === "owner");
 
@@ -163,7 +163,7 @@ export function AdminUserDetail() {
         <ArrowLeft className="h-3.5 w-3.5" /> {t("Utilisateurs")}
       </Link>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h2 className="text-3xl">{data.full_name || data.email}</h2>
+        <h2 className="text-[38px] leading-tight tracking-[-.02em]">{data.full_name || data.email}</h2>
         {data.is_superadmin && <span className="badge bg-brand-50 text-brand"><ShieldCheck className="h-3 w-3" /> {t("Super-admin")}</span>}
         {!data.is_active && <span className="badge bg-flare/10 text-flare">{t("Désactivé")}</span>}
         {!data.email_verified && <span className="badge bg-star/15 text-warn">{t("Adresse non confirmée")}</span>}
@@ -173,12 +173,12 @@ export function AdminUserDetail() {
       </p>
       {msg && <div className="mb-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
 
-      <div className="grid gap-4 md:grid-cols-4">
+      <StatStrip className="sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t("Crédits disponibles")} value={fmtInt(Math.max(data.credits?.available ?? 0, 0))} hint={t("{m} mensuels · {p} packs", { m: fmtInt(data.credits?.monthly ?? 0), p: fmtInt(data.credits?.pack ?? 0) })} />
         <StatCard label={t("Plan")} value={<span className="capitalize">{data.subscription.plan_code}</span>} hint={`${data.subscription.status} · ${data.subscription.provider}`} />
         <StatCard label={t("Documents")} value={fmtInt(data.documents)} />
         <StatCard label={t("Coût OpenAI total")} value={new Intl.NumberFormat(locale(), { style: "currency", currency: "USD" }).format(data.openai_cost_usd)} />
-      </div>
+      </StatStrip>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         {data.role === "member" ? (
@@ -266,7 +266,7 @@ export function AdminUserDetail() {
       {data.role === "owner" && data.members.length > 1 && (
         <div className="mt-6">
           <h3 className="mb-3 text-xl">{t("Utilisateurs du compte")} <span className="text-base text-muted">({data.members.filter((m) => !m.suspended).length} / {data.seats})</span></h3>
-          <div className="card divide-y divide-line">
+          <div className="card ui-list divide-y divide-line">
             {data.members.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-sm">
                 <Link to={`/app/admin/users/${m.id}`} className="min-w-0 break-all text-ink hover:text-brand">{m.full_name || m.email} <span className="text-xs text-muted">· {m.email}</span></Link>
@@ -280,7 +280,7 @@ export function AdminUserDetail() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-3 text-xl">{t("Mouvements de crédits")}</h3>
-          <div className="card max-h-[420px] divide-y divide-line overflow-y-auto">
+          <div className="card ui-list max-h-[420px] divide-y divide-line overflow-y-auto">
             {data.ledger.map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-4 px-5 py-2.5 text-sm">
                 <div className="min-w-0">
@@ -296,7 +296,7 @@ export function AdminUserDetail() {
         </div>
         <div>
           <h3 className="mb-3 text-xl">{t("Documents récents")}</h3>
-          <div className="card max-h-[420px] divide-y divide-line overflow-y-auto">
+          <div className="card ui-list max-h-[420px] divide-y divide-line overflow-y-auto">
             {data.recent_documents.length === 0 && <div className="p-5 text-sm text-muted">{t("Aucun document.")}</div>}
             {data.recent_documents.map((d) => (
               <div key={d.id} className="flex items-center justify-between gap-3 px-5 py-2.5 text-sm">
@@ -311,7 +311,7 @@ export function AdminUserDetail() {
           {data.payments.length > 0 && (
             <>
               <h3 className="mb-3 mt-6 text-xl">{t("Paiements")}</h3>
-              <div className="card divide-y divide-line">
+              <div className="card ui-list divide-y divide-line">
                 {data.payments.map((p) => (
                   <div key={p.id} className="flex justify-between px-5 py-2.5 text-sm">
                     <span>{p.description} <span className="text-xs text-muted">· {p.provider} · {fmtDate(p.created_at)}</span></span>

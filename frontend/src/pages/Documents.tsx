@@ -1,13 +1,13 @@
 import clsx from "clsx";
 import { useMemo, useRef, useState, type DragEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, RefreshCw, Search, Trash2, UploadCloud, Wand2 } from "lucide-react";
+import { RefreshCw, Search, Trash2, Wand2, X } from "lucide-react";
 import { api, raw } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, fmtSize } from "@/lib/format";
 import type { Doc, Template } from "@/lib/types";
-import { Alert, EmptyState, PageHeader, Segmented, Spinner, StatusBadge } from "@/components/ui";
+import { Alert, EmptyState, Loading, PageHeader, Segmented, Sheet, SheetStack, Spinner, StatusBadge } from "@/components/ui";
 import { plural, t, tk } from "@/lib/i18n";
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png,.tif,.tiff,.webp";
@@ -78,16 +78,18 @@ function Uploader({ templates }: { templates: Template[] }) {
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
         onClick={() => input.current?.click()}
-        className={clsx(
-          "flex cursor-pointer flex-col items-center rounded border-2 border-dashed px-6 py-10 text-center transition",
-          drag ? "border-brand bg-brand-50" : "border-line hover:border-brand-300 hover:bg-surface/60",
-        )}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          input.current?.click();
+        }}
+        className={clsx("ui-drop", drag && "is-drag")}
       >
-        <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-brand-50 text-brand">
-          <UploadCloud className="h-6 w-6" strokeWidth={1.6} />
-        </div>
-        <div className="font-title text-xl text-ink">{t("Déposez vos documents ici")}</div>
-        <div className="mt-1 text-sm font-light text-muted">{t("PDF, JPG, PNG, TIFF, WEBP · plusieurs fichiers possibles · 40 Mo max")}</div>
+        <SheetStack />
+        <div className="mt-4 font-title text-[26px] font-light leading-tight text-ink">{drag ? t("Lâchez, on s'occupe du reste") : t("Déposez vos documents ici")}</div>
+        <div className="mt-1.5 text-[14.5px] font-light text-muted">{t("PDF, JPG, PNG, TIFF, WEBP · plusieurs fichiers possibles · 40 Mo max")}</div>
         <input
           ref={input}
           type="file"
@@ -104,10 +106,14 @@ function Uploader({ templates }: { templates: Template[] }) {
       {files.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-2">
           {files.map((f, i) => (
-            <span key={i} className="badge border border-line bg-surface py-1 text-ink-soft">
-              <FileText className="h-3.5 w-3.5 text-brand" /> {f.name} <span className="text-muted">· {fmtSize(f.size)}</span>
-              <button className="ml-1 text-muted hover:text-flare" onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={t("Retirer")}>
-                ×
+            <span key={i} className="ui-pop inline-flex max-w-full items-center gap-3 rounded-sm border border-line bg-paper py-2 pl-2.5 pr-1.5 text-sm">
+              <Sheet reading={upload.isPending} />
+              <span className="min-w-0">
+                <span className="block truncate text-ink">{f.name}</span>
+                <span className="block text-xs text-muted">{fmtSize(f.size)}</span>
+              </span>
+              <button className="btn-ghost p-2 hover:text-flare" disabled={upload.isPending} onClick={() => setFiles(files.filter((_, j) => j !== i))} aria-label={t("Retirer")}>
+                <X className="h-4 w-4" />
               </button>
             </span>
           ))}
@@ -138,7 +144,7 @@ function Uploader({ templates }: { templates: Template[] }) {
             ]}
           />
         </div>
-        <button className="btn-primary h-[38px] px-6" disabled={!files.length || upload.isPending} onClick={() => upload.mutate()}>
+        <button className="btn-primary h-[42px] px-6 text-[15px]" disabled={!files.length || upload.isPending} onClick={() => upload.mutate()}>
           {upload.isPending ? <Spinner /> : <Wand2 className="h-4 w-4" />} {t("Lancer l'extraction")}
         </button>
       </div>
@@ -169,7 +175,9 @@ function Uploader({ templates }: { templates: Template[] }) {
 export default function Documents() {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState("");
+  // ?statut=… : filtre ouvert depuis le tableau de bord
+  const [search] = useSearchParams();
+  const [filter, setFilter] = useState(() => FILTERS.find((f) => f.value === search.get("statut"))?.value ?? "");
   const [q, setQ] = useState("");
   const templates = useQuery({ queryKey: ["templates"], queryFn: () => api<Template[]>("/templates") });
   const params = useMemo(() => {
@@ -201,11 +209,11 @@ export default function Documents() {
 
   return (
     <div>
-      <PageHeader eyebrow={t("Documents")} title={t("Importer & traiter")} subtitle={t("Choisissez un modèle ou laissez l'IA détecter le type de document.")} />
+      <PageHeader title={t("Importer & traiter")} subtitle={t("Choisissez un modèle ou laissez l'IA détecter le type de document.")} />
       <Uploader templates={templates.data || []} />
 
-      <div className="mb-3 mt-10 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h2 className="text-2xl">
+      <div className="mb-4 mt-12 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <h2 className="text-[26px]">
           {t("Historique")} {docs.data && <span className="text-base text-muted">({docs.data.total})</span>}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -218,16 +226,14 @@ export default function Documents() {
       </div>
 
       {docs.isLoading ? (
-        <div className="grid h-40 place-items-center text-muted">
-          <Spinner className="h-6 w-6" />
-        </div>
+        <Loading />
       ) : !docs.data?.items.length ? (
-        <EmptyState icon={<FileText className="h-6 w-6" />} title={t("Aucun document")} text={t("Les documents importés apparaîtront ici.")} />
+        <EmptyState title={t("Aucun document")} text={t("Les documents importés apparaîtront ici.")} />
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="ui-table w-full min-w-[760px] text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="px-5 py-3 font-medium">{t("Fichier")}</th>
                 <th className="px-3 py-3 font-medium">{t("Modèle")}</th>
                 <th className="px-3 py-3 font-medium">{t("Pages")}</th>
@@ -241,12 +247,21 @@ export default function Documents() {
               {docs.data.items.map((d) => (
                 <tr
                   key={d.id}
-                  className={clsx("transition", d.status === "review" || d.status === "validated" ? "cursor-pointer hover:bg-surface/60" : "")}
+                  className={d.status === "review" || d.status === "validated" ? "cursor-pointer" : ""}
                   onClick={() => (d.status === "review" || d.status === "validated") && navigate(`/app/documents/${d.id}`)}
                 >
-                  <td className="max-w-[280px] px-5 py-3">
-                    <div className="truncate text-ink">{d.filename}</div>
-                    {d.error && <div className="truncate text-xs text-flare" title={d.error}>{d.error}</div>}
+                  <td className="max-w-[340px] px-5 py-3">
+                    <div className="flex items-center gap-3.5">
+                      <Sheet reading={d.status === "queued" || d.status === "processing"} />
+                      <div className="min-w-0">
+                        {d.status === "review" || d.status === "validated" ? (
+                          <Link to={`/app/documents/${d.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-[15px] text-ink">{d.filename}</Link>
+                        ) : (
+                          <div className="truncate text-[15px] text-ink">{d.filename}</div>
+                        )}
+                        {d.error && <div className="truncate text-xs text-flare" title={d.error}>{d.error}</div>}
+                      </div>
+                    </div>
                   </td>
                   <td className="px-3 py-3 text-ink-soft">
                     {d.template_name || <span className="text-muted">{t("Auto")}</span>}

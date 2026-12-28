@@ -4,15 +4,9 @@ import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDate, fmtInt, fmtMoney } from "@/lib/format";
 import type { Doc, Template } from "@/lib/types";
-import { Alert, Segmented, Spinner, StatusBadge } from "@/components/ui";
+import { Alert, Loading, Segmented, Spinner, StatusBadge } from "@/components/ui";
 import { TemplateEditor, type TemplateDraft } from "@/pages/Templates";
 import { locale, t, tk } from "@/lib/i18n";
-
-const Loading = () => (
-  <div className="grid h-40 place-items-center text-muted">
-    <Spinner className="h-6 w-6" />
-  </div>
-);
 
 // ---------------------------------------------------------------- documents
 
@@ -51,9 +45,9 @@ export function AdminDocuments() {
         <Loading />
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[900px] text-sm">
+          <table className="ui-table w-full min-w-[900px] text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="px-5 py-3 font-medium">{t("Fichier")}</th>
                 <th className="px-3 py-3 font-medium">{t("Utilisateur")}</th>
                 <th className="px-3 py-3 font-medium">{t("Modèle")}</th>
@@ -239,7 +233,7 @@ export function AdminTemplates() {
           <Plus className="h-4 w-4" /> {t("Nouveau modèle système")}
         </button>
       </div>
-      <div className="card divide-y divide-line">
+      <div className="card ui-list divide-y divide-line">
         {data.map((tpl) => (
           <div key={tpl.id} className="flex items-center gap-4 px-5 py-3.5">
             <div className="min-w-0 flex-1">
@@ -284,9 +278,9 @@ export function AdminPayments() {
         <Alert>{t("Aucun paiement pour l'instant.")}</Alert>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+          <table className="ui-table w-full min-w-[720px] text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wider text-muted">
+              <tr className="border-b border-line text-left text-[13px] text-muted">
                 <th className="px-5 py-3 font-medium">{t("Date")}</th>
                 <th className="px-3 py-3 font-medium">{t("Espace")}</th>
                 <th className="px-3 py-3 font-medium">{t("Objet")}</th>

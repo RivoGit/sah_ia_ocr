@@ -94,13 +94,10 @@ export default function AppLayout() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              clsx(
-                "flex items-center gap-3 rounded-sm px-3 py-2.5 text-[14.5px] transition",
-                isActive ? "bg-paper font-medium text-brand shadow-soft" : "text-ink-soft hover:bg-paper/60 hover:text-ink",
-              )
+              clsx("ui-nav", isActive && "is-on")
             }
           >
-            <Icon className="h-[18px] w-[18px]" strokeWidth={1.6} />
+            <span className="ui-hex"><Icon className="h-[17px] w-[17px]" strokeWidth={1.7} /></span>
             {t(label)}
           </NavLink>
         ))}
@@ -162,8 +159,8 @@ export default function AppLayout() {
     <div className="flex h-full">
       <aside className="hidden w-[272px] shrink-0 border-r border-line bg-surface lg:block">{sidebar}</aside>
       {open && (
-        <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setOpen(false)}>
-          <aside className="h-full w-[280px] bg-surface" onClick={(e) => e.stopPropagation()}>
+        <div className="ui-veil fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setOpen(false)}>
+          <aside className="ui-drawer h-full w-[280px] bg-surface" onClick={(e) => e.stopPropagation()}>
             {sidebar}
           </aside>
         </div>
@@ -187,7 +184,7 @@ export default function AppLayout() {
           </div>
         )}
         <main className="min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
+          <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
             {page}
           </div>
         </main>

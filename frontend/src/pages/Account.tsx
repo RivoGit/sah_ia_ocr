@@ -63,8 +63,8 @@ function MyData() {
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-2">
-      <div className="card p-6">
-        <h3 className="mb-1 text-xl">{t("Mes données")}</h3>
+      <div className="card p-6 md:p-7">
+        <h3 className="mb-1 text-[23px] leading-tight">{t("Mes données")}</h3>
         <p className="mb-4 text-sm font-light text-muted">
           {!isOwner
             ? t("Les documents que vous importez appartiennent au propriétaire du compte.")
@@ -80,7 +80,7 @@ function MyData() {
         {exportError && <div className="mt-3"><Alert tone="error">{exportError}</Alert></div>}
       </div>
       <div className="card border-flare/30 p-6">
-        <h3 className="mb-1 text-xl">{t("Supprimer mon compte")}</h3>
+        <h3 className="mb-1 text-[23px] leading-tight">{t("Supprimer mon compte")}</h3>
         <p className="mb-4 text-sm font-light text-muted">
           {isOwner
             ? t("Supprime définitivement votre compte, vos documents, vos fichiers et vos crédits restants. Cette action est irréversible : téléchargez vos données avant si besoin.")
@@ -174,11 +174,11 @@ export default function Account() {
 
   return (
     <div>
-      <PageHeader eyebrow={t("Compte")} title={t("Mon compte")} subtitle={t("Votre adresse, votre mot de passe et les appareils connectés.")} />
+      <PageHeader title={t("Mon compte")} subtitle={t("Votre adresse, votre mot de passe et les appareils connectés.")} />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="card p-6">
-          <h3 className="mb-4 text-xl">{t("Adresse e-mail")}</h3>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="card p-6 md:p-7">
+          <h3 className="mb-4 text-[23px] leading-tight">{t("Adresse e-mail")}</h3>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-ink">{me?.user.email}</span>
             {me?.user.email_verified ? (
@@ -202,8 +202,8 @@ export default function Account() {
           )}
         </div>
 
-        <form className="card space-y-3 p-6" onSubmit={submit}>
-          <h3 className="mb-1 text-xl">{t("Changer le mot de passe")}</h3>
+        <form className="card space-y-4 p-6 md:p-7" onSubmit={submit}>
+          <h3 className="mb-1 text-[23px] leading-tight">{t("Changer le mot de passe")}</h3>
           <p className="text-sm font-light text-muted">{t("Vos autres sessions seront fermées ; celle-ci reste ouverte.")}</p>
           {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <div>
@@ -229,7 +229,7 @@ export default function Account() {
       <div className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-xl">{t("Sessions actives")}</h3>
+            <h3 className="text-[23px] leading-tight">{t("Sessions actives")}</h3>
             <p className="text-sm font-light text-muted">{t("Fermez une session que vous ne reconnaissez pas, puis changez votre mot de passe.")}</p>
           </div>
           <button className="btn-secondary" disabled={!others || revokeOthers.isPending} onClick={() => revokeOthers.mutate()}>
@@ -237,16 +237,16 @@ export default function Account() {
           </button>
         </div>
         {sessionMsg && <div className="mb-3"><Alert tone="success">{sessionMsg}</Alert></div>}
-        <div className="card divide-y divide-line">
+        <div className="card ui-list divide-y divide-line">
           {sessions.isLoading && <div className="p-5"><Spinner /></div>}
           {(sessions.data || []).map((s) => {
             const d = device(s.user_agent);
             const Icon = d.mobile ? Smartphone : Laptop;
             return (
               <div key={s.id} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
-                <Icon className="h-5 w-5 text-muted" strokeWidth={1.6} />
+                <span className="ui-hex ui-hex-mark"><Icon className="h-5 w-5" strokeWidth={1.6} /></span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 text-sm text-ink">
+                  <div className="flex items-center gap-2 text-[15px] text-ink">
                     {d.label}
                     {s.current && <span className="badge bg-brand-50 text-brand">{t("Cette session")}</span>}
                   </div>

@@ -12,12 +12,12 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, ExternalLink, Search, Table2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Download, ExternalLink, Search } from "lucide-react";
 import { api, download } from "@/lib/api";
 import { fmtAmount, parseAmount, parseNumeric } from "@/lib/format";
 import type { Doc, Field, FieldValue, Issue, Row, Template } from "@/lib/types";
 import { AutoCell } from "@/components/AutoCell";
-import { EmptyState, PageHeader, Segmented, Spinner, StatusBadge } from "@/components/ui";
+import { EmptyState, Loading, PageHeader, Segmented, StatusBadge } from "@/components/ui";
 import { plural, t } from "@/lib/i18n";
 
 interface DataResponse {
@@ -213,17 +213,14 @@ export default function DataPage() {
 
   if (list.isLoading)
     return (
-      <div className="grid h-64 place-items-center text-muted">
-        <Spinner className="h-6 w-6" />
-      </div>
+      <Loading page />
     );
 
   if (!list.data?.length)
     return (
       <div>
-        <PageHeader eyebrow={t("Données")} title={t("Vos données extraites")} />
+        <PageHeader title={t("Vos données extraites")} />
         <EmptyState
-          icon={<Table2 className="h-6 w-6" />}
           title={t("Pas encore de données")}
           text={t("Dès qu'un document est traité, ses données apparaissent ici, regroupées par modèle.")}
           action={<Link to="/app/documents" className="btn-primary">{t("Importer un document")}</Link>}
@@ -234,7 +231,6 @@ export default function DataPage() {
   return (
     <div>
       <PageHeader
-        eyebrow={t("Données")}
         title={t("Vos données extraites")}
         subtitle={t("Triez, filtrez et corrigez directement dans la grille. Les totaux portent sur toutes les lignes filtrées, toutes pages confondues.")}
         actions={
@@ -281,13 +277,11 @@ export default function DataPage() {
       </div>
 
       {data.isLoading ? (
-        <div className="grid h-40 place-items-center text-muted">
-          <Spinner className="h-6 w-6" />
-        </div>
+        <Loading />
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full text-[13.5px]">
-            <thead className="sticky top-0 bg-surface">
+          <table className="ui-table w-full text-[13.5px]">
+            <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h) => {
@@ -298,7 +292,7 @@ export default function DataPage() {
                         key={h.id}
                         onClick={h.column.getToggleSortingHandler()}
                         className={clsx(
-                          "cursor-pointer select-none border-b border-line px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-muted hover:text-ink",
+                          "cursor-pointer select-none border-b border-line px-3 py-2.5 text-left text-[13px] text-muted hover:text-ink",
                           numeric && "text-right",
                         )}
                       >

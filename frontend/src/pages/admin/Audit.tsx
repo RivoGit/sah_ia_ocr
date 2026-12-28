@@ -65,8 +65,8 @@ export default function AdminAudit() {
         <span className="ml-auto text-sm text-muted">{t("{n} événements", { n: fmtInt(data?.total || 0) })}</span>
       </div>
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+        <table className="ui-table w-full text-sm">
+          <thead className="border-b border-line text-left text-[13px] text-muted">
             <tr>
               <th className="px-4 py-3 font-medium">{t("Date")}</th>
               <th className="px-4 py-3 font-medium">{t("Action")}</th>

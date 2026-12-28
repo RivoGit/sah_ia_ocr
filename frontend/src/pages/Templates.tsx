@@ -2,11 +2,11 @@ import clsx from "clsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Building2, Copy, Lock, Pencil, Plus, Shapes, Table2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Copy, Lock, Pencil, Plus, Table2, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Column, Field, FieldType, Template } from "@/lib/types";
-import { Alert, Modal, PageHeader, Spinner } from "@/components/ui";
+import { Alert, Loading, Modal, PageHeader, Spinner } from "@/components/ui";
 import { plural, t, tk } from "@/lib/i18n";
 
 export const TYPE_LABELS: Record<FieldType, string> = {
@@ -242,41 +242,45 @@ function TemplateCard({ tpl, canCustomize, onEdit }: { tpl: Template; canCustomi
     onSuccess: () => qc.invalidateQueries({ queryKey: ["templates"] }),
   });
   const tables = tpl.fields.filter((f) => f.type === "table");
+  const simple = tpl.fields.filter((f) => f.type !== "table");
+  const shown = open ? simple : simple.slice(0, tables.length ? 3 : 5);
+  const more = simple.length - shown.length;
   return (
-    <div className="card flex flex-col p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-[21px]">{tpl.name}</h3>
-          <p className="mt-1 text-sm font-light text-muted">{tpl.description || t("Modèle personnalisé")}</p>
-        </div>
-        {tpl.is_system ? (
-          <span className="badge shrink-0 bg-surface text-muted"><Lock className="h-3 w-3" /> {t("Système")}</span>
-        ) : (
-          <span className="badge shrink-0 bg-brand-50 text-brand">{t("Personnalisé")}</span>
-        )}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {tpl.fields
-          .filter((f) => f.type !== "table")
-          .slice(0, open ? undefined : 6)
-          .map((f) => (
-            <span key={f.key} className="badge border border-line bg-canvas text-ink-soft">
-              {f.label}
-            </span>
+    <div className="card ui-tpl flex flex-col">
+      {/* aperçu : la fiche que l'IA remplira, dessinée avec les vrais champs du modèle */}
+      <div className="bg-surface/70 px-6 pb-5 pt-6">
+        <div className="ui-form">
+          {shown.map((f, i) => (
+            <div key={f.key} className="flex items-center justify-between gap-4 border-b border-line/70 py-[7px] text-[13px] last:border-0">
+              <span className="truncate text-ink-soft">{f.label}</span>
+              <span className="h-[5px] shrink-0 rounded-full bg-brand/20" style={{ width: `${[34, 22, 28, 18, 30][i % 5]}%` }} />
+            </div>
           ))}
-        {!open && tpl.fields.filter((f) => f.type !== "table").length > 6 && (
-          <button className="badge text-brand" onClick={() => setOpen(true)}>
-            +{tpl.fields.filter((f) => f.type !== "table").length - 6}
-          </button>
-        )}
-        {tables.map((f) => (
-          <span key={f.key} className="badge bg-star/15 text-warn">
-            <Table2 className="h-3 w-3" /> {f.label} · {t("{n} col.", { n: f.columns?.length ?? 0 })}
-          </span>
-        ))}
+          {more > 0 && (
+            <button className="link pt-1.5 text-[13px]" onClick={() => setOpen(true)}>
+              {plural(more, "et {n} autre champ", "et {n} autres champs")}
+            </button>
+          )}
+          {tables.map((f) => (
+            <div key={f.key} className="mt-3 overflow-hidden rounded-[7px] border border-line text-[12px]">
+              <div className="flex items-center gap-1.5 bg-brand/[.08] px-2.5 py-1.5 text-ink">
+                <Table2 className="h-3.5 w-3.5 shrink-0 text-brand" strokeWidth={1.7} /> <span className="truncate">{f.label}</span>
+                <span className="ml-auto shrink-0 text-muted">{t("{n} col.", { n: f.columns?.length ?? 0 })}</span>
+              </div>
+              <div className="truncate border-t border-line px-2.5 py-1.5 text-muted" title={(f.columns || []).map((c) => c.label).join(", ")}>{(f.columns || []).map((c) => c.label).join(" · ")}</div>
+            </div>
+          ))}
+        </div>
       </div>
-      {tpl.checks.length > 0 && <div className="mt-3 text-xs text-muted">{t("Contrôles : {list}", { list: tpl.checks.map((c) => c.label).join(" · ") })}</div>}
-      <div className="mt-auto flex gap-1 pt-4">
+      <div className="flex-1 px-6 pt-5">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-[23px] leading-tight">{tpl.name}</h3>
+          {tpl.is_system && <Lock className="mt-1.5 h-4 w-4 shrink-0 text-muted" strokeWidth={1.7} aria-label={t("Système")} />}
+        </div>
+        <p className="mt-1.5 text-[14.5px] font-light leading-relaxed text-muted">{tpl.description || t("Modèle personnalisé")}</p>
+        {tpl.checks.length > 0 && <p className="mt-2 text-[13px] text-muted">{t("Contrôles : {list}", { list: tpl.checks.map((c) => c.label).join(" · ") })}</p>}
+      </div>
+      <div className="flex gap-1 px-4 pb-4 pt-3">
         {tpl.is_system ? (
           <button className={clsx("btn-ghost btn-sm", !canCustomize && "opacity-60")} onClick={() => dup.mutate()} disabled={dup.isPending}>
             <Copy className="h-3.5 w-3.5" /> {t("Dupliquer et adapter")}
@@ -317,7 +321,6 @@ export default function Templates() {
   return (
     <div>
       <PageHeader
-        eyebrow={t("Modèles")}
         title={t("Ce que l'IA doit extraire")}
         subtitle={t("Un modèle décrit les champs et tableaux à extraire. Utilisez les modèles prêts ou créez les vôtres.")}
         actions={
@@ -340,25 +343,21 @@ export default function Templates() {
         </div>
       )}
       {isLoading ? (
-        <div className="grid h-40 place-items-center text-muted">
-          <Spinner className="h-6 w-6" />
-        </div>
+        <Loading />
       ) : (
         <>
           {custom.length > 0 && (
             <>
-              <h2 className="mb-3 text-2xl">{t("Mes modèles")}</h2>
-              <div className="mb-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <h2 className="mb-4 text-[26px]">{t("Mes modèles")}</h2>
+              <div className="mb-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {custom.map((tpl) => (
                   <TemplateCard key={tpl.id} tpl={tpl} canCustomize={canCustomize} onEdit={edit} />
                 ))}
               </div>
             </>
           )}
-          <h2 className="mb-3 flex items-center gap-2 text-2xl">
-            <Shapes className="h-5 w-5 text-brand" strokeWidth={1.6} /> {t("Modèles prêts à l'emploi")}
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <h2 className="mb-4 text-[26px]">{t("Modèles prêts à l'emploi")}</h2>
+          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
             {system.map((tpl) => (
               <TemplateCard key={tpl.id} tpl={tpl} canCustomize={canCustomize} onEdit={edit} />
             ))}

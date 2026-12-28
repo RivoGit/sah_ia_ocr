@@ -2,11 +2,12 @@ import clsx from "clsx";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Coins, CreditCard, Package } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDate, fmtInt, fmtMoney } from "@/lib/format";
 import type { Credits, Plan, PlansResponse } from "@/lib/types";
-import { Alert, PageHeader, Spinner, StatCard } from "@/components/ui";
+import { Alert, Loading, PageHeader, StatCard, StatStrip } from "@/components/ui";
+import { CreditGauge, Num } from "@/components/CreditGauge";
 import { CreditRules, PricingCards } from "@/components/Pricing";
 import { t } from "@/lib/i18n";
 
@@ -76,9 +77,7 @@ export default function Billing() {
 
   if (!summary.data || !plans.data)
     return (
-      <div className="grid h-64 place-items-center text-muted">
-        <Spinner className="h-6 w-6" />
-      </div>
+      <Loading page />
     );
   const s = summary.data;
   const p = plans.data;
@@ -98,7 +97,6 @@ export default function Billing() {
   return (
     <div>
       <PageHeader
-        eyebrow={t("Crédits & abonnement")}
         title={t("Votre consommation")}
         subtitle={t("Les crédits mensuels sont utilisés en premier et se renouvellent chaque mois. Les packs restent valables 12 mois.")}
         actions={
@@ -127,19 +125,19 @@ export default function Billing() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <StatCard
-          label={t("Crédits disponibles")}
-          value={fmtInt(Math.max(s.credits.available, 0))}
-          hint={s.credits.held ? t("{n} réservés pour des traitements en cours", { n: fmtInt(s.credits.held) }) : t("Prêts à l'emploi")}
-          icon={<Coins className="h-4 w-4" />}
-        />
-        <StatCard
-          label={t("Crédits mensuels · {plan}", { plan: s.plan.name })}
-          value={fmtInt(s.credits.monthly)}
-          hint={s.subscription.credits_renew_at ? t("Renouvellement : {n} le {date}", { n: fmtInt(s.plan.monthly_credits), date: fmtDate(s.subscription.credits_renew_at) }) : undefined}
-        />
-        <StatCard label={t("Crédits de packs")} value={fmtInt(s.credits.pack)} hint={t("Valables 12 mois après l'achat")} icon={<Package className="h-4 w-4" />} />
+      <div className="grid gap-5 lg:grid-cols-[330px_1fr]">
+        <div className="card grid place-items-center p-7"><CreditGauge credits={s.credits} monthly={s.plan.monthly_credits} /></div>
+        <StatStrip className="sm:grid-cols-2">
+          <StatCard
+            label={t("Crédits mensuels · {plan}", { plan: s.plan.name })}
+            value={<Num value={Math.max(s.credits.monthly, 0)} />}
+            hint={s.subscription.credits_renew_at ? t("Renouvellement : {n} le {date}", { n: fmtInt(s.plan.monthly_credits), date: fmtDate(s.subscription.credits_renew_at) }) : undefined}
+          />
+          <StatCard label={t("Crédits de packs")} value={<Num value={s.credits.pack} />} hint={t("Valables 12 mois après l'achat")} />
+          <div className="flex items-center px-6 py-5 text-[15px] font-light text-ink-soft sm:col-span-2">
+            {s.credits.held ? t("{n} réservés pour des traitements en cours", { n: fmtInt(s.credits.held) }) : t("Aucun crédit réservé : tout est prêt à l'emploi.")}
+          </div>
+        </StatStrip>
       </div>
       {s.subscription.status !== "active" && (
         <div className="mt-4">
@@ -155,7 +153,7 @@ export default function Billing() {
         <p className="mt-4 text-xs text-muted">{t("Avant de résilier :")} {freeWarning}</p>
       )}
 
-      <h2 className="mb-5 mt-12 text-center text-3xl">{t("Changer de plan")}</h2>
+      <h2 className="mb-6 mt-16 text-center text-[38px] leading-tight tracking-[-.02em]">{t("Changer de plan")}</h2>
       <PricingCards
         plans={p.plans}
         currency={p.currency}
@@ -179,13 +177,13 @@ export default function Billing() {
         }
       />
 
-      <div className="mt-12 grid gap-6 lg:grid-cols-2">
+      <div className="mt-16 grid gap-8 lg:grid-cols-2">
         <div>
-          <h2 className="mb-4 text-2xl">{t("Packs de crédits")}</h2>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <h2 className="mb-4 text-[26px]">{t("Packs de crédits")}</h2>
+          <div className="ui-plans grid gap-3 sm:grid-cols-3">
             {p.packs.map((pack) => (
               <div key={pack.code} className="card flex flex-col p-5">
-                <div className="font-title text-[30px] font-light text-ink">{fmtInt(pack.credits)}</div>
+                <div className="ui-num text-[36px]">{fmtInt(pack.credits)}</div>
                 <div className="text-sm text-muted">{t("crédits")}</div>
                 <div className="mt-3 text-lg text-ink">{fmtMoney(pack.price_cents, p.currency)}</div>
                 <div className="text-xs text-muted">{t("{price} / 1 000 crédits", { price: fmtMoney(Math.round((pack.price_cents / pack.credits) * 1000), p.currency) })}</div>
@@ -195,13 +193,13 @@ export default function Billing() {
               </div>
             ))}
           </div>
-          <h2 className="mb-4 mt-8 text-2xl">{t("Décompte des crédits")}</h2>
+          <h2 className="mb-4 mt-8 text-[26px]">{t("Décompte des crédits")}</h2>
           <CreditRules />
         </div>
 
         <div>
-          <h2 className="mb-4 text-2xl">{t("Historique des crédits")}</h2>
-          <div className="card max-h-[560px] divide-y divide-line overflow-y-auto">
+          <h2 className="mb-4 text-[26px]">{t("Historique des crédits")}</h2>
+          <div className="card ui-list max-h-[560px] divide-y divide-line overflow-y-auto">
             {s.ledger.length === 0 && <div className="p-5 text-sm text-muted">{t("Aucun mouvement.")}</div>}
             {s.ledger.map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
@@ -221,8 +219,8 @@ export default function Billing() {
           </div>
           {s.payments.length > 0 && (
             <>
-              <h2 className="mb-4 mt-8 text-2xl">{t("Paiements")}</h2>
-              <div className="card divide-y divide-line">
+              <h2 className="mb-4 mt-8 text-[26px]">{t("Paiements")}</h2>
+              <div className="card ui-list divide-y divide-line">
                 {s.payments.map((pay) => (
                   <div key={pay.id} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
                     <div>

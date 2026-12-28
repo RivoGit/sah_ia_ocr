@@ -1,0 +1,145 @@
+/* Tableau de bord — jetons du thème uniquement. */
+.ui-hello { font-size: clamp(36px, 4.4vw, 58px); line-height: 1.04; letter-spacing: -.025em; }
+
+/* --- jauge hexagonale (forme du logo) --- */
+.ui-gauge { position: relative; width: 208px; max-width: 100%; aspect-ratio: 100 / 114; }
+.ui-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ui-gauge path { fill: none; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.ui-gauge-track { stroke: rgb(var(--brand) / .13); }
+.ui-gauge-fill { stroke: rgb(var(--brand)); transition: stroke-dashoffset 1.1s cubic-bezier(.22,.61,.36,1); }
+
+/* --- parcours des documents --- */
+.ui-flow { display: grid; grid-template-columns: 1fr 1.25fr 1fr; }
+.ui-stage { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 26px 26px 24px 34px; transition: background-color .25s; }
+.ui-stage:first-child { padding-left: 28px; }
+.ui-stage:hover { background: rgb(var(--surface) / .6); }
+.ui-stage:not(:last-child)::after {
+  content: ""; position: absolute; z-index: 1; right: -12px; top: 50%; width: 24px; height: 24px; margin-top: -12px;
+  border-top: 1px solid rgb(var(--line)); border-right: 1px solid rgb(var(--line)); background: rgb(var(--paper)); transform: rotate(45deg) skew(-8deg, -8deg);
+}
+.ui-stage-main { background: rgb(var(--brand-50)); }
+.ui-stage-main:hover { background: rgb(var(--brand-50)); }
+.ui-stage-main:not(:last-child)::after { background: rgb(var(--brand-50)); }
+.ui-num { font-family: "Fraunces Variable", Fraunces, Georgia, serif; font-weight: 300; line-height: 1; letter-spacing: -.02em; color: rgb(var(--ink)); }
+
+/* --- feuille miniature devant chaque document ; balayée pendant le traitement --- */
+.ui-sheet { position: relative; flex: none; overflow: hidden; width: 34px; height: 44px; padding: 9px 7px; border-radius: 4px; background: rgb(var(--paper)); border: 1px solid rgb(var(--line)); box-shadow: 0 4px 10px -6px rgb(20 16 25 / .4); transition: transform .3s cubic-bezier(.22,.61,.36,1); }
+.ui-sheet i { display: block; height: 2px; margin-bottom: 4px; border-radius: 2px; background: rgb(var(--ink) / .16); }
+.ui-sheet i:first-child { width: 60%; background: rgb(var(--brand) / .6); }
+.ui-sheet i:last-of-type { width: 75%; }
+.ui-sheet.is-reading::after { content: ""; position: absolute; inset: 0 0 auto; height: 16px; border-bottom: 1.5px solid rgb(var(--flare)); background: linear-gradient(to bottom, transparent, rgb(var(--brand) / .22)); animation: ui-read 1.7s ease-in-out infinite alternate; }
+@keyframes ui-read { from { transform: translateY(-14px); } to { transform: translateY(29px); } }
+.ui-row { transition: background-color .2s; }
+.ui-row:hover { background: rgb(var(--surface) / .6); }
+.ui-row:hover .ui-sheet { transform: rotate(-4deg) scale(1.06); }
+.ui-row .ui-go { opacity: 0; transform: translateX(-6px); transition: opacity .2s, transform .25s cubic-bezier(.22,.61,.36,1); }
+.ui-row:hover .ui-go, .ui-row:focus-visible .ui-go { opacity: 1; transform: none; }
+
+.ui-bar { transform-origin: left; animation: ui-grow .8s cubic-bezier(.22,.61,.36,1) both; }
+@keyframes ui-grow { from { transform: scaleX(0); } }
+
+/* --- chargement : la forme de la page, pas une roue --- */
+.ui-skel { position: relative; overflow: hidden; border-radius: 14px; background: rgb(var(--surface)); }
+.ui-skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(var(--paper) / .75), transparent); animation: ui-shimmer 1.4s infinite; }
+@keyframes ui-shimmer { to { transform: translateX(100%); } }
+
+@media (max-width: 720px) {
+  .ui-flow { grid-template-columns: 1fr; }
+  .ui-stage, .ui-stage:first-child { padding: 18px 28px; }
+  .ui-stage:not(:last-child)::after { right: auto; left: 34px; top: auto; bottom: -11px; margin: 0; width: 20px; height: 20px; transform: rotate(135deg) skew(-8deg, -8deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="ui-"], [class*="ui-"]::after { animation: none !important; transition: none !important; }
+}
+
+/* ===== Éléments communs à toute l'application ===== */
+
+/* Arrivée d'une page : un seul mouvement court. */
+.ui-page { animation: ui-page .38s cubic-bezier(.22,.61,.36,1) backwards; }
+@keyframes ui-page { from { opacity: 0; transform: translateY(10px); } }
+.ui-pop { animation: ui-pop .3s cubic-bezier(.22,.61,.36,1) backwards; }
+@keyframes ui-pop { from { opacity: 0; transform: translateY(-6px); } }
+
+/* Hexagone du logo : initiales, icône du menu ouvert, places utilisées. */
+.ui-hex { display: grid; flex: none; place-items: center; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.ui-hex-mark { width: 44px; height: 50px; font-family: "Fraunces Variable", Fraunces, Georgia, serif; font-size: 16px; color: rgb(var(--brand)); background: rgb(var(--brand) / .11); }
+.ui-hex-mark.is-on { color: #fff; background: rgb(var(--brand)); }
+.ui-seat { width: 20px; height: 23px; background: rgb(var(--brand) / .15); }
+.ui-seat.is-on { background: rgb(var(--brand)); }
+
+/* Menu */
+.ui-nav { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px 0 8px; border-radius: 9px; font-size: 15px; color: rgb(var(--ink-soft)); transition: background-color .2s, color .2s, box-shadow .2s; }
+.ui-nav:hover { color: rgb(var(--ink)); background: rgb(var(--paper) / .6); }
+.ui-nav .ui-hex { width: 30px; height: 34px; transition: background-color .25s, color .25s; }
+.ui-nav:hover .ui-hex { color: rgb(var(--brand)); }
+.ui-nav.is-on { font-weight: 500; color: rgb(var(--ink)); background: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 16 25 / .06), 0 4px 14px rgb(20 16 25 / .05); }
+.ui-nav.is-on .ui-hex { color: #fff; background: rgb(var(--brand)); }
+.ui-drawer { animation: ui-drawer .32s cubic-bezier(.22,.61,.36,1); }
+@keyframes ui-drawer { from { transform: translateX(-100%); } }
+
+/* Bande de chiffres : une seule carte, des traits fins entre les valeurs */
+.ui-strip { display: grid; gap: 1px; overflow: hidden; border-radius: 14px; border: 1px solid rgb(var(--line)); background: rgb(var(--line)); box-shadow: 0 1px 2px rgb(20 16 25 / .06), 0 4px 14px rgb(20 16 25 / .05); }
+.ui-strip > * { background: rgb(var(--paper)); }
+
+/* Tableaux et listes */
+.ui-table thead th { padding-top: 13px; padding-bottom: 13px; font-size: 13px; font-weight: 400; color: rgb(var(--muted)); }
+.ui-table tbody tr { transition: background-color .15s; }
+.ui-table tbody tr:hover { background: rgb(var(--surface) / .55); }
+.ui-table tbody tr:hover .ui-sheet { transform: rotate(-4deg) scale(1.06); }
+.ui-list { overflow: hidden; }
+.ui-list > * { transition: background-color .15s; }
+.ui-list > *:hover { background: rgb(var(--surface) / .5); }
+.ui-list.overflow-y-auto { overflow-y: auto; }
+
+/* Choix à plusieurs options : la pastille glisse */
+.ui-seg { position: relative; display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 3px; border-radius: 9px; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); }
+.ui-seg-thumb { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 7px; background: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 16 25 / .1), 0 3px 10px rgb(20 16 25 / .07); transition: transform .32s cubic-bezier(.22,.61,.36,1), width .32s cubic-bezier(.22,.61,.36,1); }
+.ui-seg button { position: relative; flex: none; padding: 6px 13px; border-radius: 7px; font-size: 13.5px; font-weight: 500; color: rgb(var(--muted)); transition: color .2s; }
+.ui-seg button:hover, .ui-seg button.is-on { color: rgb(var(--ink)); }
+
+/* Fenêtres */
+.ui-veil { animation: ui-veil .2s ease-out; }
+@keyframes ui-veil { from { opacity: 0; } }
+.ui-modal { border-radius: 22px; animation: ui-modal .34s cubic-bezier(.22,.61,.36,1); }
+@keyframes ui-modal { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+
+/* Pile de feuilles : dépôt de documents et écrans vides */
+.ui-stack { position: relative; width: 132px; height: 112px; }
+.ui-stack > span { position: absolute; left: 50%; bottom: 4px; width: 68px; height: 90px; margin-left: -34px; padding: 15px 11px; border-radius: 5px; background: rgb(var(--paper)); border: 1px solid rgb(var(--line)); box-shadow: 0 12px 22px -14px rgb(20 16 25 / .45); transform-origin: 50% 110%; transition: transform .45s cubic-bezier(.22,.61,.36,1); }
+.ui-stack > span i { display: block; height: 3px; margin-bottom: 7px; border-radius: 2px; background: rgb(var(--ink) / .13); }
+.ui-stack > span i:first-child { width: 58%; background: rgb(var(--brand) / .55); }
+.ui-stack > span i:last-child { width: 72%; }
+.ui-stack > span:nth-child(1) { transform: rotate(-9deg) translateX(-14px); }
+.ui-stack > span:nth-child(2) { transform: rotate(8deg) translateX(14px); }
+.ui-drop { position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; padding: 34px 24px 36px; text-align: center; border-radius: 14px; border: 1.5px dashed rgb(var(--brand) / .3); background: rgb(var(--brand-50) / .5); transition: background-color .25s, border-color .25s; }
+.ui-drop:hover { border-color: rgb(var(--brand) / .6); }
+.ui-drop:hover .ui-stack > span:nth-child(1) { transform: rotate(-15deg) translateX(-22px); }
+.ui-drop:hover .ui-stack > span:nth-child(2) { transform: rotate(14deg) translateX(22px); }
+.ui-drop:hover .ui-stack > span:nth-child(3) { transform: translateY(-5px); }
+.ui-drop.is-drag { border-style: solid; border-color: rgb(var(--brand)); background: rgb(var(--brand-50)); }
+.ui-drop.is-drag .ui-stack > span:nth-child(1) { transform: rotate(-22deg) translateX(-34px); }
+.ui-drop.is-drag .ui-stack > span:nth-child(2) { transform: rotate(21deg) translateX(34px); }
+.ui-drop.is-drag .ui-stack > span:nth-child(3) { transform: translateY(-14px) scale(1.06); }
+
+/* Lecture d'une page : le faisceau parcourt l'image pendant le traitement */
+.ui-scan { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ui-scan::after { content: ""; position: absolute; inset: 0; border-bottom: 2px solid rgb(var(--flare)); background: linear-gradient(to top, rgb(var(--brand) / .2), transparent 110px); animation: ui-scan 2.6s ease-in-out infinite alternate; }
+@keyframes ui-scan { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+.ui-hit { border-radius: 3px; background: rgb(var(--star) / .28); box-shadow: 0 0 0 2px rgb(var(--brand)); animation: ui-hit .55s cubic-bezier(.22,.61,.36,1); }
+@keyframes ui-hit { from { box-shadow: 0 0 0 26px rgb(var(--brand) / 0); background: rgb(var(--star) / .7); } }
+
+/* Modèle : aperçu de ce qui sera extrait */
+.ui-form { padding: 16px 18px; border-radius: 6px; background: rgb(var(--paper)); border: 1px solid rgb(var(--line)); box-shadow: 0 14px 26px -20px rgb(20 16 25 / .45); transition: transform .35s cubic-bezier(.22,.61,.36,1); }
+.ui-tpl { overflow: hidden; transition: box-shadow .3s; }
+.ui-tpl:hover { box-shadow: 0 20px 40px -28px rgb(20 16 25 / .45); }
+.ui-tpl:hover .ui-form { transform: translateY(-5px); }
+
+/* Plans : le plan conseillé ressort */
+.ui-plans .card { transition: transform .35s cubic-bezier(.22,.61,.36,1), box-shadow .35s; }
+.ui-plans .card:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -28px rgb(20 16 25 / .4); }
+.ui-plans .plan-featured { background: linear-gradient(to bottom, rgb(var(--brand-50)), rgb(var(--paper)) 55%); }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="ui-"], [class*="ui-"]::after, .ui-stack > span { animation: none !important; transition: none !important; }
+  .ui-scan::after { transform: translateY(-40%); }
+}

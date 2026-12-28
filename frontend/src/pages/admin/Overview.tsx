@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Coins, Cpu, Euro, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDate, fmtInt, fmtMoney } from "@/lib/format";
 import type { Doc } from "@/lib/types";
-import { Alert, Spinner, StatCard } from "@/components/ui";
+import { Alert, Loading, StatCard, StatStrip } from "@/components/ui";
 import { locale, plural, t } from "@/lib/i18n";
 import { AiModelsSettings } from "./AiModels";
 
@@ -32,42 +31,40 @@ export default function AdminOverview() {
   const { data } = useQuery({ queryKey: ["admin", "overview"], queryFn: () => api<Overview>("/admin/overview"), refetchInterval: 30_000 });
   if (!data)
     return (
-      <div className="grid h-64 place-items-center text-muted">
-        <Spinner className="h-6 w-6" />
-      </div>
+      <Loading />
     );
   const subs = Object.entries(data.active_subscriptions).sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={t("Utilisateurs")} value={fmtInt(data.users_total)} hint={t("+{n} sur 30 jours", { n: data.users_30d })} icon={<Users className="h-4 w-4" />} />
-        <StatCard label={t("Crédits consommés (30 j)")} value={fmtInt(data.credits_used_30d)} hint={plural(data.pages_30d, "{n} page importée", "{n} pages importées", { n: fmtInt(data.pages_30d) })} icon={<Coins className="h-4 w-4" />} />
+      <StatStrip className="sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label={t("Utilisateurs")} value={fmtInt(data.users_total)} hint={t("+{n} sur 30 jours", { n: data.users_30d })} />
+        <StatCard label={t("Crédits consommés (30 j)")} value={fmtInt(data.credits_used_30d)} hint={plural(data.pages_30d, "{n} page importée", "{n} pages importées", { n: fmtInt(data.pages_30d) })} />
         <StatCard
           label={t("Revenus encaissés (30 j)")}
           value={fmtMoney(data.revenue_30d_cents)}
           hint={data.simulated_30d_cents ? t("+ {amount} simulés (mode test)", { amount: fmtMoney(data.simulated_30d_cents) }) : t("Paiements réels uniquement")}
-          icon={<Euro className="h-4 w-4" />}
         />
-        <StatCard label={t("Coût OpenAI (30 j)")} value={usd(data.openai_cost_30d_usd)} hint={t("Tokens réels × prix configurés")} icon={<Cpu className="h-4 w-4" />} />
-      </div>
+        <StatCard label={t("Coût OpenAI (30 j)")} value={usd(data.openai_cost_30d_usd)} hint={t("Tokens réels × prix configurés")} />
+      </StatStrip>
 
       <div className="grid gap-6 xl:grid-cols-[2fr_1fr]">
         <div className="card p-6">
           <h2 className="mb-4 text-2xl">{t("Activité quotidienne")}</h2>
           <div className="h-[240px]">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.daily} margin={{ left: -20, right: 8, top: 8 }}>
+              <BarChart data={data.daily} margin={{ left: -20, right: 8, top: 8 }} barGap={2} barCategoryGap="16%">
                 <CartesianGrid stroke="rgb(var(--line))" vertical={false} />
                 <XAxis dataKey="date" tickFormatter={(d: string) => d.slice(8, 10) + "/" + d.slice(5, 7)} tick={{ fontSize: 11, fill: "rgb(var(--muted))" }} axisLine={false} tickLine={false} interval={4} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "rgb(var(--muted))" }} axisLine={false} tickLine={false} />
                 <Tooltip
+                  cursor={{ fill: "rgb(var(--brand) / 0.07)" }}
                   contentStyle={tooltipStyle}
                   labelFormatter={(d) => fmtDate(String(d))}
                   formatter={(v, name) => (name === "credits" ? [plural(Number(v), "{n} crédit", "{n} crédits"), t("Consommés")] : [`${v}`, t("Inscriptions")])}
                 />
-                <Bar dataKey="credits" fill="rgb(var(--brand))" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="signups" fill="rgb(var(--star))" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="credits" fill="rgb(var(--brand))" maxBarSize={20} radius={[4, 4, 0, 0]} />
+                <Bar dataKey="signups" fill="rgb(var(--star))" maxBarSize={20} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -120,7 +117,7 @@ export default function AdminOverview() {
         {data.recent_failures.length === 0 ? (
           <Alert tone="success">{t("Aucun traitement en échec.")}</Alert>
         ) : (
-          <div className="card divide-y divide-line">
+          <div className="card ui-list divide-y divide-line">
             {data.recent_failures.map((d) => (
               <div key={d.id} className="px-5 py-3 text-sm">
                 <div className="flex justify-between gap-4">

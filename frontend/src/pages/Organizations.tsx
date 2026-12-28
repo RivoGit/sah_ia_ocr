@@ -2,12 +2,12 @@ import clsx from "clsx";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Check, Copy, Crown, Lock, Mail, Pencil, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Copy, Crown, Lock, Mail, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDate, fmtInt } from "@/lib/format";
 import { plural, t, tk } from "@/lib/i18n";
-import { Alert, Modal, PageHeader, Spinner } from "@/components/ui";
+import { Alert, HexMark, Loading, Modal, PageHeader, Spinner } from "@/components/ui";
 
 interface Organization {
   id: string;
@@ -244,9 +244,7 @@ export default function Organizations() {
   if (loadError && !data) return <Alert tone="error">{(loadError as Error).message}</Alert>;
   if (!data)
     return (
-      <div className="grid h-64 place-items-center text-muted">
-        <Spinner className="h-6 w-6" />
-      </div>
+      <Loading page />
     );
   const full = data.seats_used >= data.seats;
   const close = () => setDialog(null);
@@ -255,7 +253,6 @@ export default function Organizations() {
   return (
     <div>
       <PageHeader
-        eyebrow={t("Organisations")}
         title={t("Organisations et utilisateurs")}
         subtitle={t("Séparez vos documents par organisation et choisissez qui peut voir chacune d'elles.")}
         actions={data.enabled && (
@@ -280,12 +277,12 @@ export default function Organizations() {
         {data.organizations.map((o) => {
           const current = o.id === me?.workspace?.id;
           return (
-            <div key={o.id} className={clsx("card flex flex-col p-5", current && "border-brand-300")}>
-              <div className="flex items-start gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-sm bg-brand-50 text-brand"><Building2 className="h-5 w-5" strokeWidth={1.6} /></div>
+            <div key={o.id} className={clsx("card flex flex-col p-6", current && "border-brand/40 shadow-card")}>
+              <div className="flex items-center gap-4">
+                <HexMark name={o.name} on={current} />
                 <div className="min-w-0 flex-1">
-                  <h3 className="break-words text-xl">{o.name}</h3>
-                  <p className="mt-0.5 text-xs text-muted">
+                  <h3 className="break-words text-[23px] leading-tight">{o.name}</h3>
+                  <p className="mt-1 text-[13.5px] text-muted">
                     {plural(o.documents, "{n} document", "{n} documents")} · {o.members ? plural(o.members, "{n} utilisateur ajouté", "{n} utilisateurs ajoutés") : t("Vous seul")}
                   </p>
                 </div>
@@ -316,9 +313,12 @@ export default function Organizations() {
 
       <div className="mb-4 mt-12 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-2xl"><Users className="h-5 w-5 text-brand" strokeWidth={1.6} /> {t("Utilisateurs")}</h2>
+          <h2 className="text-[26px]">{t("Utilisateurs")}</h2>
           {data.enabled && (
-            <p className="mt-1 text-sm font-light text-muted">{t("{used} sur {seats} avec votre plan {plan}, vous compris.", { used: fmtInt(data.seats_used), seats: fmtInt(data.seats), plan: me?.plan.name })}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+              {data.seats <= 12 && <span className="flex gap-1" aria-hidden="true">{Array.from({ length: data.seats }, (_, k) => <span key={k} className={clsx("ui-hex ui-seat", k < data.seats_used && "is-on")} />)}</span>}
+              <p className="text-[14.5px] font-light text-muted">{t("{used} sur {seats} avec votre plan {plan}, vous compris.", { used: fmtInt(data.seats_used), seats: fmtInt(data.seats), plan: me?.plan.name })}</p>
+            </div>
           )}
         </div>
         {data.enabled && (
@@ -335,11 +335,12 @@ export default function Organizations() {
           </Alert>
         </div>
       )}
-      <div className="card divide-y divide-line">
+      <div className="card ui-list divide-y divide-line">
         {data.members.map((m) => (
           <div key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+            <HexMark name={m.full_name || m.email} />
             <div className="min-w-0 flex-1 basis-64">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-ink">
+              <div className="flex flex-wrap items-center gap-2 text-[15px] text-ink">
                 <span className="break-all">{m.full_name || m.email}</span>
                 {m.role === "owner" ? (
                   <span className="badge bg-brand-50 text-brand"><Crown className="h-3 w-3" /> {t("Propriétaire")}</span>

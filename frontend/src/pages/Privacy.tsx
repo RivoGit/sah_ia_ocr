@@ -18,7 +18,7 @@ export default function Privacy() {
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-4 py-12 md:px-8">
-        <h1 className="text-4xl font-light">{doc.title}</h1>
+        <h1 className="ui-hello">{doc.title}</h1>
         <p className="mt-2 text-sm text-muted">{t("Mise à jour le {date}", { date: fmtDate(PRIVACY_UPDATED) })}</p>
         <p className="mt-6 font-light leading-relaxed text-ink-soft">{doc.intro}</p>
         {doc.sections.map((s) => (

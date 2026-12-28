@@ -58,6 +58,7 @@ def dashboard(ctx: Ctx = Depends(get_ctx)) -> dict:
     return {
         "credits": credits.balances(db, ctx.account_id),
         "plan": tr(ctx.plan().name),
+        "monthly_credits": ctx.plan().monthly_credits,
         "documents_total": sum(by_status.values()),
         "documents_30d": month[0],
         "pages_30d": int(month[1]),
