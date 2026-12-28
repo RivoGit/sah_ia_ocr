@@ -137,7 +137,7 @@ function Upsell() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-6 text-center">
       <Orb size={112} satellites />
-      <div className="mt-9 font-title text-[26px] font-light leading-tight [text-wrap:balance]">{t("Vos modèles, créés en une phrase")}</div>
+      <div className="mt-9 font-title text-[26px] font-extralight leading-tight [text-wrap:balance]">{t("Vos modèles, créés en une phrase")}</div>
       <p className="oa-soft mt-3 text-[14.5px]">
         {t("Décrivez ce que vous voulez extraire, ou envoyez une capture, un PDF ou un lien : OCR Assistant prépare le modèle pour vous.")}
       </p>
@@ -239,7 +239,7 @@ function Panel({ info, enabled, onAdjust }: { info?: AssistantInfo; enabled: boo
             {!s.messages.length && !s.pending && (
               <div className="flex min-h-full flex-col items-center justify-center py-4 text-center">
                 <Orb size={92} satellites />
-                <div className="mt-8 font-title text-[25px] font-light leading-tight">{t("Que voulez-vous extraire ?")}</div>
+                <div className="mt-8 font-title text-[25px] font-extralight leading-tight">{t("Que voulez-vous extraire ?")}</div>
                 <p className="oa-soft mt-2 max-w-[330px] text-sm">
                   {t("Décrivez-le, collez une capture ou un lien, joignez un PDF ou un tableur. Je prépare le modèle.")}
                 </p>
@@ -429,7 +429,7 @@ export default function OcrAssistant() {
         )}
         {!s.open && (
           <span className="oa-hint">
-            <strong className="block font-medium">OCR Assistant</strong>
+            <strong className="block font-normal">OCR Assistant</strong>
             {t("Dites-moi quoi extraire, je crée votre modèle personnalisé.")}
           </span>
         )}

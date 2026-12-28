@@ -50,16 +50,21 @@
   }
   body {
     @apply bg-canvas text-ink-soft font-sans antialiased;
-    font-weight: 400;
-    font-size: 15.5px;
-    letter-spacing: 0.005em;
+    /* textes fins : 300 partout, 400 pour ce qui se clique ou se distingue ; taille et espacement un peu plus grands pour rester lisibles */
+    font-weight: 300;
+    font-size: 16px;
+    letter-spacing: 0.01em;
   }
   h1,
   h2,
   h3 {
     @apply font-title text-ink;
-    font-weight: 300;
+    font-weight: 200;
     letter-spacing: -0.01em;
+  }
+  /* petits titres : un trait de 200 y serait trop pâle */
+  h3 {
+    font-weight: 250;
   }
   ::selection {
     @apply bg-brand-300 text-ink;
@@ -72,7 +77,7 @@
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium transition duration-200 ease-sahaza active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-normal transition duration-200 ease-sahaza active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 whitespace-nowrap;
   }
   .btn-primary {
     @apply btn bg-brand-700 text-white hover:bg-brand shadow-soft dark:bg-brand dark:hover:bg-brand-700;
@@ -93,16 +98,16 @@
     @apply w-full rounded-sm border border-line bg-paper px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition hover:border-brand-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
+    @apply mb-1.5 block text-[13px] font-normal text-ink-soft;
   }
   .card {
     @apply rounded border border-line bg-paper shadow-soft;
   }
   .badge {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-normal;
   }
   .eyebrow {
-    @apply text-[12px] font-semibold uppercase tracking-[0.14em] text-brand;
+    @apply text-[12px] font-normal uppercase tracking-[0.14em] text-brand;
   }
   .link {
     @apply text-brand underline-offset-4 hover:underline;

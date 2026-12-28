@@ -148,7 +148,7 @@ function TableEditor({
           <tr>
             <th className="w-8 px-2 py-2" />
             {cols.map((c) => (
-              <th key={c.key} className={clsx("px-2 py-2 font-medium text-muted", isNumeric(c) ? "text-right" : "text-left")}>
+              <th key={c.key} className={clsx("px-2 py-2 font-normal text-muted", isNumeric(c) ? "text-right" : "text-left")}>
                 {c.label}
               </th>
             ))}
@@ -172,7 +172,7 @@ function TableEditor({
                 key={i}
                 title={spanText || undefined}
                 className={clsx(
-                  end && "bg-brand/[0.09] font-medium shadow-[inset_3px_0_0_rgb(var(--brand))]",
+                  end && "bg-brand/[0.09] font-normal shadow-[inset_3px_0_0_rgb(var(--brand))]",
                   !end && rowIssues.length && "bg-star/5",
                 )}
               >
@@ -215,7 +215,7 @@ function TableEditor({
               </button>
             </td>
             {totals.map((tot, i) => (
-              <td key={i} className={clsx("px-2 py-2 text-xs", tot !== null && "text-right font-medium tabular-nums text-ink")}>
+              <td key={i} className={clsx("px-2 py-2 text-xs", tot !== null && "text-right font-normal tabular-nums text-ink")}>
                 {i === 0 && tot === null ? (
                   <span className="text-muted">
                     {plural(visible.length, "{n} ligne", "{n} lignes")}
@@ -381,7 +381,7 @@ export default function DocumentReview() {
         <div className="min-w-0 space-y-5">
           {issues.length > 0 && (
             <div className="card border-star/40 bg-star/5 p-5">
-              <div className="mb-2 flex items-center gap-2 text-sm font-medium text-warn">
+              <div className="mb-2 flex items-center gap-2 text-sm font-normal text-warn">
                 <AlertTriangle className="h-4 w-4" /> {plural(issues.length, "{n} point à vérifier", "{n} points à vérifier")}
               </div>
               <ul className="max-h-40 space-y-1 overflow-y-auto text-[13px]">

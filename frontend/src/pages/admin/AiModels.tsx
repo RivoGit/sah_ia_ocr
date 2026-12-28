@@ -66,7 +66,7 @@ function AiModelsForm({ models, onClose }: { models: AiModels; onClose: () => vo
       <div className="space-y-5">
         {ROLES.map((r) => (
           <fieldset key={r.key} disabled={save.isPending}>
-            <legend className="text-sm font-medium text-ink">{roleLabel(r)}</legend>
+            <legend className="text-sm font-normal text-ink">{roleLabel(r)}</legend>
             <p className="mb-2 text-xs text-muted">{t(r.hint)}</p>
             <div className="grid gap-3 sm:grid-cols-[1fr_120px_120px]">
               <div>

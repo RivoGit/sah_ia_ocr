@@ -33,7 +33,7 @@ export default function AdminLayout() {
             className={({ isActive }) =>
               clsx(
                 "whitespace-nowrap border-b-2 px-3.5 py-3 text-[15px] transition",
-                isActive ? "border-brand font-medium text-brand" : "border-transparent text-muted hover:text-ink",
+                isActive ? "border-brand font-normal text-brand" : "border-transparent text-muted hover:text-ink",
               )
             }
           >

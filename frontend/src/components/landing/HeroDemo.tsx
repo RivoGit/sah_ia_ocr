@@ -69,7 +69,7 @@ function demos(): Demo[] {
           <div className="ml-auto mt-5 w-[62%] space-y-1.5">
             <div className="flex justify-between"><span className="text-muted">{t("Total HT")}</span>{m("ht")}</div>
             <div className="flex justify-between"><span className="text-muted">{t("TVA 20 %")}</span>{m("vat")}</div>
-            <div className="flex justify-between border-t border-line pt-1.5 text-[12.5px] font-medium text-ink"><span>{t("Total TTC")}</span>{m("ttc")}</div>
+            <div className="flex justify-between border-t border-line pt-1.5 text-[12.5px] font-normal text-ink"><span>{t("Total TTC")}</span>{m("ttc")}</div>
           </div>
         </>
       ),
@@ -108,7 +108,7 @@ function demos(): Demo[] {
               </div>
             ))}
           </div>
-          <div className="mt-1 flex justify-between border-t border-ink/40 pt-2.5 text-[12.5px] font-medium text-ink">
+          <div className="mt-1 flex justify-between border-t border-ink/40 pt-2.5 text-[12.5px] font-normal text-ink">
             <span>{t("Nouveau solde")}</span>
             <span>{n(4558.7)}</span>
           </div>
@@ -143,7 +143,7 @@ function demos(): Demo[] {
               {m(`r${i}`, "text-right")}
             </div>
           ))}
-          <div className="lp-ledger-row pt-2.5 text-[12px] font-medium text-ink">
+          <div className="lp-ledger-row pt-2.5 text-[12px] font-normal text-ink">
             <span /><span>{t("Totaux")}</span><span className="text-right">{n(1140)}</span><span className="text-right">{n(1140)}</span>
           </div>
           <Bar w="100%" className="mt-7" />
@@ -278,7 +278,7 @@ export default function HeroDemo() {
 
         <div className="lp-result">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-            <span className="truncate text-[13px] font-medium text-ink">{demo.file}</span>
+            <span className="truncate text-[13px] font-normal text-ink">{demo.file}</span>
             <span className="shrink-0 text-xs tabular-nums text-muted">{filled.size} / {Object.keys(demo.values).length}</span>
           </div>
           {demo.fields ? (

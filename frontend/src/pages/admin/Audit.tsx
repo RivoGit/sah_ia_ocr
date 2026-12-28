@@ -68,11 +68,11 @@ export default function AdminAudit() {
         <table className="ui-table w-full text-sm">
           <thead className="border-b border-line text-left text-[13px] text-muted">
             <tr>
-              <th className="px-4 py-3 font-medium">{t("Date")}</th>
-              <th className="px-4 py-3 font-medium">{t("Action")}</th>
-              <th className="px-4 py-3 font-medium">{t("Utilisateur")}</th>
-              <th className="px-4 py-3 font-medium">{t("Adresse IP")}</th>
-              <th className="px-4 py-3 font-medium">{t("Détails")}</th>
+              <th className="px-4 py-3 font-normal">{t("Date")}</th>
+              <th className="px-4 py-3 font-normal">{t("Action")}</th>
+              <th className="px-4 py-3 font-normal">{t("Utilisateur")}</th>
+              <th className="px-4 py-3 font-normal">{t("Adresse IP")}</th>
+              <th className="px-4 py-3 font-normal">{t("Détails")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -82,7 +82,7 @@ export default function AdminAudit() {
             {data?.items.map((r) => (
               <tr key={r.id} className="align-top">
                 <td className="whitespace-nowrap px-4 py-2.5 tabular-nums text-ink-soft">{fmtDate(r.created_at, true)}</td>
-                <td className={ALERT.has(r.action) ? "px-4 py-2.5 font-medium text-flare" : "px-4 py-2.5 text-ink"}>{r.label}</td>
+                <td className={ALERT.has(r.action) ? "px-4 py-2.5 font-normal text-flare" : "px-4 py-2.5 text-ink"}>{r.label}</td>
                 <td className="px-4 py-2.5 text-ink-soft">{r.actor_email || "—"}</td>
                 <td className="whitespace-nowrap px-4 py-2.5 text-ink-soft" title={r.user_agent}>{r.ip || "—"}</td>
                 <td className="max-w-[460px] break-words px-4 py-2.5 text-xs text-muted">{details(r.details)}</td>

@@ -210,7 +210,7 @@ export default function Billing() {
                     {[e.organization, e.user].filter(Boolean).map((x) => ` · ${x}`)}
                   </div>
                 </div>
-                <span className={clsx("shrink-0 tabular-nums font-medium", e.amount > 0 ? "text-ok" : "text-ink-soft")}>
+                <span className={clsx("shrink-0 tabular-nums font-normal", e.amount > 0 ? "text-ok" : "text-ink-soft")}>
                   {e.amount > 0 ? "+" : ""}
                   {fmtInt(e.amount)}
                 </span>

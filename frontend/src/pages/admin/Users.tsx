@@ -62,13 +62,13 @@ export function AdminUsers() {
           <table className="ui-table w-full min-w-[820px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[13px] text-muted">
-                <th className="px-5 py-3 font-medium">{t("Utilisateur")}</th>
-                <th className="px-3 py-3 font-medium">{t("Organisations")}</th>
-                <th className="px-3 py-3 font-medium">{t("Plan")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Crédits")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Docs")}</th>
-                <th className="px-3 py-3 font-medium">{t("Inscrit")}</th>
-                <th className="px-3 py-3 font-medium">{t("État")}</th>
+                <th className="px-5 py-3 font-normal">{t("Utilisateur")}</th>
+                <th className="px-3 py-3 font-normal">{t("Organisations")}</th>
+                <th className="px-3 py-3 font-normal">{t("Plan")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Crédits")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Docs")}</th>
+                <th className="px-3 py-3 font-normal">{t("Inscrit")}</th>
+                <th className="px-3 py-3 font-normal">{t("État")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -287,7 +287,7 @@ export function AdminUserDetail() {
                   <div className="truncate text-ink">{e.description}</div>
                   <div className="text-xs text-muted">{fmtDate(e.created_at, true)} · {e.kind} · {e.bucket}</div>
                 </div>
-                <span className={clsx("shrink-0 tabular-nums font-medium", e.amount > 0 ? "text-ok" : "text-ink-soft")}>
+                <span className={clsx("shrink-0 tabular-nums font-normal", e.amount > 0 ? "text-ok" : "text-ink-soft")}>
                   {e.amount > 0 ? "+" : ""}{fmtInt(e.amount)}
                 </span>
               </div>

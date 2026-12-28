@@ -84,7 +84,7 @@ export default function AdminOverview() {
                 {subs.map(([code, n]) => (
                   <div key={code} className="flex justify-between">
                     <span className="capitalize">{code}</span>
-                    <span className="font-medium text-ink">{n}</span>
+                    <span className="font-normal text-ink">{n}</span>
                   </div>
                 ))}
               </div>
@@ -93,7 +93,7 @@ export default function AdminOverview() {
           <div className="card p-6">
             <h2 className="mb-3 text-2xl">{t("Modèles OpenAI")}</h2>
             <AiModelsSettings />
-            <h3 className="mb-2 mt-5 border-t border-line pt-4 text-sm font-medium text-ink">{t("Utilisation (30 j)")}</h3>
+            <h3 className="mb-2 mt-5 border-t border-line pt-4 text-sm font-normal text-ink">{t("Utilisation (30 j)")}</h3>
             {data.by_model.length === 0 ? (
               <p className="text-sm text-muted">{t("Aucun appel pour l'instant.")}</p>
             ) : (

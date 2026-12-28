@@ -48,14 +48,14 @@ export function AdminDocuments() {
           <table className="ui-table w-full min-w-[900px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[13px] text-muted">
-                <th className="px-5 py-3 font-medium">{t("Fichier")}</th>
-                <th className="px-3 py-3 font-medium">{t("Utilisateur")}</th>
-                <th className="px-3 py-3 font-medium">{t("Modèle")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Pages")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Crédits")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Coût IA")}</th>
-                <th className="px-3 py-3 font-medium">{t("Statut")}</th>
-                <th className="px-3 py-3 font-medium">{t("Date")}</th>
+                <th className="px-5 py-3 font-normal">{t("Fichier")}</th>
+                <th className="px-3 py-3 font-normal">{t("Utilisateur")}</th>
+                <th className="px-3 py-3 font-normal">{t("Modèle")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Pages")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Crédits")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Coût IA")}</th>
+                <th className="px-3 py-3 font-normal">{t("Statut")}</th>
+                <th className="px-3 py-3 font-normal">{t("Date")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -281,11 +281,11 @@ export function AdminPayments() {
           <table className="ui-table w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[13px] text-muted">
-                <th className="px-5 py-3 font-medium">{t("Date")}</th>
-                <th className="px-3 py-3 font-medium">{t("Espace")}</th>
-                <th className="px-3 py-3 font-medium">{t("Objet")}</th>
-                <th className="px-3 py-3 font-medium">{t("Moyen")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("Montant")}</th>
+                <th className="px-5 py-3 font-normal">{t("Date")}</th>
+                <th className="px-3 py-3 font-normal">{t("Espace")}</th>
+                <th className="px-3 py-3 font-normal">{t("Objet")}</th>
+                <th className="px-3 py-3 font-normal">{t("Moyen")}</th>
+                <th className="px-3 py-3 text-right font-normal">{t("Montant")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">

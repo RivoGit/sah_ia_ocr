@@ -329,7 +329,7 @@ export default function DataPage() {
               <tfoot className="border-t-2 border-line bg-surface/70">
                 <tr>
                   {columns.map((c, i) => (
-                    <td key={c.id} className={clsx("px-3 py-2.5 text-[13px]", c.id! in totals && "text-right font-medium tabular-nums text-ink")}>
+                    <td key={c.id} className={clsx("px-3 py-2.5 text-[13px]", c.id! in totals && "text-right font-normal tabular-nums text-ink")}>
                       {i === 0 ? <span className="text-muted">{plural(filtered.length, "Total · {n} ligne", "Total · {n} lignes")}</span> : c.id! in totals ? fmtAmount(totals[c.id!]) : ""}
                     </td>
                   ))}
@@ -389,7 +389,7 @@ function PageBtn({ children, label, onClick, disabled, active }: { children: Rea
       onClick={onClick}
       className={clsx(
         "grid h-8 min-w-8 place-items-center rounded-[7px] px-2 text-[13px] tabular-nums transition",
-        active ? "bg-brand font-medium text-white" : "text-ink hover:bg-surface",
+        active ? "bg-brand font-normal text-white" : "text-ink hover:bg-surface",
         disabled && "pointer-events-none opacity-35",
       )}
     >

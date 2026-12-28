@@ -108,7 +108,7 @@ export default function AppLayout() {
             <span>{t("Crédits disponibles")}</span>
             <span className="badge bg-star/15 px-2 text-[11px] text-warn">{me?.plan.name}</span>
           </div>
-          <div className="mt-1 font-title text-[28px] font-light text-ink">{fmtInt(Math.max(credits.available, 0))}</div>
+          <div className="mt-1 font-title text-[28px] font-extralight text-ink">{fmtInt(Math.max(credits.available, 0))}</div>
           {credits.held > 0 && <div className="text-xs text-muted">{t("{n} réservés en cours", { n: fmtInt(credits.held) })}</div>}
         </Link>
       )}
@@ -117,7 +117,7 @@ export default function AppLayout() {
         <LangSwitch />
       </div>
       <div className="flex items-center gap-3 px-5 py-4">
-        <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-sm font-medium text-brand">{initials}</div>
+        <div className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-sm font-normal text-brand">{initials}</div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-ink">{me?.user.full_name || me?.workspace?.name}</div>
           <div className="truncate text-xs text-muted">{me?.user.email}</div>
@@ -183,7 +183,7 @@ export default function AppLayout() {
             <Link to="/app/billing" className="link text-sm">{t("Voir les plans")}</Link>
           </div>
         )}
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <main className="relative min-w-0 flex-1 overflow-y-auto">
           <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[1320px] px-4 pb-44 pt-8 md:px-8 md:pt-10">
             {page}
           </div>

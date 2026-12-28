@@ -88,7 +88,7 @@ function Uploader({ templates }: { templates: Template[] }) {
         className={clsx("ui-drop", drag && "is-drag")}
       >
         <SheetStack />
-        <div className="mt-4 font-title text-[26px] font-light leading-tight text-ink">{drag ? t("Lâchez, on s'occupe du reste") : t("Déposez vos documents ici")}</div>
+        <div className="mt-4 font-title text-[26px] font-extralight leading-tight text-ink">{drag ? t("Lâchez, on s'occupe du reste") : t("Déposez vos documents ici")}</div>
         <div className="mt-1.5 text-[14.5px] font-light text-muted">{t("PDF, JPG, PNG, TIFF, WEBP · plusieurs fichiers possibles · 40 Mo max")}</div>
         <input
           ref={input}
@@ -234,12 +234,12 @@ export default function Documents() {
           <table className="ui-table w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-line text-left text-[13px] text-muted">
-                <th className="px-5 py-3 font-medium">{t("Fichier")}</th>
-                <th className="px-3 py-3 font-medium">{t("Modèle")}</th>
-                <th className="px-3 py-3 font-medium">{t("Pages")}</th>
-                <th className="px-3 py-3 font-medium">{t("Crédits")}</th>
-                <th className="px-3 py-3 font-medium">{t("Statut")}</th>
-                <th className="px-3 py-3 font-medium">{t("Importé")}</th>
+                <th className="px-5 py-3 font-normal">{t("Fichier")}</th>
+                <th className="px-3 py-3 font-normal">{t("Modèle")}</th>
+                <th className="px-3 py-3 font-normal">{t("Pages")}</th>
+                <th className="px-3 py-3 font-normal">{t("Crédits")}</th>
+                <th className="px-3 py-3 font-normal">{t("Statut")}</th>
+                <th className="px-3 py-3 font-normal">{t("Importé")}</th>
                 <th className="px-3 py-3" />
               </tr>
             </thead>

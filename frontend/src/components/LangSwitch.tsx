@@ -5,7 +5,7 @@ import { LANGS, t, useLang } from "@/lib/i18n";
 export function LangSwitch({ className }: { className?: string }) {
   const { lang, setLang } = useLang();
   return (
-    <div className={clsx("inline-flex rounded-[7px] border border-line bg-paper p-0.5 text-[11.5px] font-medium", className)} role="group" aria-label={t("Langue")}>
+    <div className={clsx("inline-flex rounded-[7px] border border-line bg-paper p-0.5 text-[11.5px] font-normal", className)} role="group" aria-label={t("Langue")}>
       {LANGS.map((l) => (
         <button
           key={l.code}

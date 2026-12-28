@@ -34,7 +34,7 @@ function Shell({ title, subtitle, children }: { title: string; subtitle: string;
       <aside className="relative hidden overflow-hidden border-l border-line bg-brand-50 xl:block">
         <div className="lp-hex -inset-x-40 -inset-y-32" />
         <div className="relative mx-auto flex h-full max-w-[760px] flex-col justify-center gap-10 px-12 py-12 [@media(max-height:820px)]:gap-4 [@media(max-height:820px)]:py-6">
-          <p className="max-w-[560px] text-balance font-title text-[40px] font-light leading-[1.1] [@media(max-height:820px)]:text-[30px] tracking-[-.02em] text-ink">
+          <p className="max-w-[560px] text-balance font-title text-[40px] font-extralight leading-[1.1] [@media(max-height:820px)]:text-[30px] tracking-[-.02em] text-ink">
             {rich(t("Vos documents deviennent des données <em>fiables</em>, en quelques secondes."), { em: (c) => <em className="text-brand">{c}</em> })}
           </p>
           <HeroDemo />

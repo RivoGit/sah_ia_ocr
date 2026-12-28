@@ -53,7 +53,7 @@
 
 .lp-tab { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 9px; font-size: 14px; color: rgb(var(--muted)); transition: background-color .2s, color .2s; }
 .lp-tab:hover { color: rgb(var(--ink)); background: rgb(var(--surface)); }
-.lp-tab.is-on { color: rgb(var(--brand)); background: rgb(var(--brand-50)); font-weight: 500; }
+.lp-tab.is-on { color: rgb(var(--brand)); background: rgb(var(--brand-50)); font-weight: 400; }
 
 /* --- fonctions --- */
 .lp-feature { display: flex; flex-direction: column; border-radius: 22px; background: rgb(var(--surface) / .62); overflow: hidden; }

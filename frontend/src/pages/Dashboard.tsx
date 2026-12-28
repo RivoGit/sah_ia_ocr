@@ -120,7 +120,7 @@ export default function Dashboard() {
               <Num value={data.to_review} className={data.to_review ? "text-[76px]" : "text-[46px]"} />
               <span className="mt-2 text-[14.5px] text-ink-soft">{t("À vérifier")}</span>
               {data.to_review > 0 && (
-                <span className="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-medium text-brand">
+                <span className="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-normal text-brand">
                   {t("Vérifier maintenant")} <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </span>
               )}
@@ -135,7 +135,7 @@ export default function Dashboard() {
             {!!data.avg_processing_seconds && <span>{t("{n} s en moyenne, de l'import au résultat", { n: Math.round(data.avg_processing_seconds) })}</span>}
             {data.extractions > 0 && <span>{t("{p} % des extractions ont un signalement", { p: issueRate })}</span>}
             {errors > 0 && (
-              <Link to="/app/documents?statut=failed,insufficient_credits" className="inline-flex items-center gap-1.5 font-medium text-flare hover:underline">
+              <Link to="/app/documents?statut=failed,insufficient_credits" className="inline-flex items-center gap-1.5 font-normal text-flare hover:underline">
                 <AlertTriangle className="h-4 w-4" strokeWidth={1.8} /> {plural(errors, "{n} document en erreur", "{n} documents en erreur", { n: fmtInt(errors) })}
               </Link>
             )}
@@ -180,7 +180,7 @@ export default function Dashboard() {
                       dataKey="credits"
                       content={({ x, y, width, value, index }) =>
                         index === peakAt ? (
-                          <text x={Number(x) + Number(width) / 2} y={Number(y) - 8} textAnchor="middle" fontSize={13} fontWeight={500} fill="rgb(var(--ink))">
+                          <text x={Number(x) + Number(width) / 2} y={Number(y) - 8} textAnchor="middle" fontSize={13} fontWeight={400} fill="rgb(var(--ink))">
                             {fmtInt(Number(value))}
                           </text>
                         ) : null

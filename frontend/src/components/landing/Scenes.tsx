@@ -113,7 +113,7 @@ export function SideBySide() {
         <span className="lp-bar mt-1.5 w-full" />
         <span className="lp-bar mt-1.5 w-4/5" />
         <span className="lp-bar mt-1.5 w-full" />
-        <div className="mt-5 text-right">{zone("ttc", fmtAmount(504), "text-[13px] font-medium text-ink")}</div>
+        <div className="mt-5 text-right">{zone("ttc", fmtAmount(504), "text-[13px] font-normal text-ink")}</div>
       </div>
       <div className="space-y-2">
         {fields.map(([id, label, value]) => (
@@ -176,7 +176,7 @@ export function SortGrid() {
             </div>
           ))}
         </div>
-        <div className="lp-grid-row rounded-b bg-surface py-3 font-medium text-ink">
+        <div className="lp-grid-row rounded-b bg-surface py-3 font-normal text-ink">
           <span>{t("Total")}</span><span /><span className="text-right tabular-nums">{fmtAmount(total)}</span>
         </div>
       </div>

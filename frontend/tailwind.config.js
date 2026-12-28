@@ -23,6 +23,7 @@ export default {
         title: ['"Fraunces Variable"', '"Fraunces"', "Georgia", "serif"],
         sans: ['"Barlow"', "system-ui", "-apple-system", '"Segoe UI"', "Roboto", "sans-serif"],
       },
+      fontSize: { xs: ["12.5px", "17px"], sm: ["14.5px", "21px"] },
       borderRadius: { sm: "9px", DEFAULT: "14px", lg: "22px" },
       boxShadow: {
         soft: "0 1px 2px rgba(20,16,25,.06), 0 4px 14px rgba(20,16,25,.05)",

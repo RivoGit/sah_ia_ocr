@@ -20,7 +20,7 @@
 .ui-stage-main { background: rgb(var(--brand-50)); }
 .ui-stage-main:hover { background: rgb(var(--brand-50)); }
 .ui-stage-main:not(:last-child)::after { background: rgb(var(--brand-50)); }
-.ui-num { font-family: "Fraunces Variable", Fraunces, Georgia, serif; font-weight: 300; line-height: 1; letter-spacing: -.02em; color: rgb(var(--ink)); }
+.ui-num { font-family: "Fraunces Variable", Fraunces, Georgia, serif; font-weight: 200; line-height: 1; letter-spacing: -.02em; color: rgb(var(--ink)); }
 
 /* --- feuille miniature devant chaque document ; balayée pendant le traitement --- */
 .ui-sheet { position: relative; flex: none; overflow: hidden; width: 34px; height: 44px; padding: 9px 7px; border-radius: 4px; background: rgb(var(--paper)); border: 1px solid rgb(var(--line)); box-shadow: 0 4px 10px -6px rgb(20 16 25 / .4); transition: transform .3s cubic-bezier(.22,.61,.36,1); }
@@ -72,7 +72,7 @@
 .ui-nav:hover { color: rgb(var(--ink)); background: rgb(var(--paper) / .6); }
 .ui-nav .ui-hex { width: 30px; height: 34px; transition: background-color .25s, color .25s; }
 .ui-nav:hover .ui-hex { color: rgb(var(--brand)); }
-.ui-nav.is-on { font-weight: 500; color: rgb(var(--ink)); background: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 16 25 / .06), 0 4px 14px rgb(20 16 25 / .05); }
+.ui-nav.is-on { font-weight: 400; color: rgb(var(--ink)); background: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 16 25 / .06), 0 4px 14px rgb(20 16 25 / .05); }
 .ui-nav.is-on .ui-hex { color: #fff; background: rgb(var(--brand)); }
 .ui-drawer { animation: ui-drawer .32s cubic-bezier(.22,.61,.36,1); }
 @keyframes ui-drawer { from { transform: translateX(-100%); } }
@@ -94,7 +94,7 @@
 /* Choix à plusieurs options : la pastille glisse */
 .ui-seg { position: relative; display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 3px; border-radius: 9px; border: 1px solid rgb(var(--line)); background: rgb(var(--surface)); }
 .ui-seg-thumb { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 7px; background: rgb(var(--paper)); box-shadow: 0 1px 2px rgb(20 16 25 / .1), 0 3px 10px rgb(20 16 25 / .07); transition: transform .32s cubic-bezier(.22,.61,.36,1), width .32s cubic-bezier(.22,.61,.36,1); }
-.ui-seg button { position: relative; flex: none; padding: 6px 13px; border-radius: 7px; font-size: 13.5px; font-weight: 500; color: rgb(var(--muted)); transition: color .2s; }
+.ui-seg button { position: relative; flex: none; padding: 6px 13px; border-radius: 7px; font-size: 13.5px; font-weight: 400; color: rgb(var(--muted)); transition: color .2s; }
 .ui-seg button:hover, .ui-seg button.is-on { color: rgb(var(--ink)); }
 
 /* Fenêtres */

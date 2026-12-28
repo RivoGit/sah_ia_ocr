@@ -58,7 +58,7 @@ function FieldEditor({ field, onChange, onRemove, onMove }: { field: Field; onCh
       </div>
       {field.type === "table" && (
         <div className="mt-3 border-l-2 border-brand-300 pl-3">
-          <div className="mb-2 text-xs font-medium text-muted">{t("Colonnes du tableau")}</div>
+          <div className="mb-2 text-xs font-normal text-muted">{t("Colonnes du tableau")}</div>
           <div className="space-y-2">
             {(field.columns || []).map((c, i) => (
               <div key={i} className="grid gap-2 md:grid-cols-[1.3fr_1fr_2fr_auto]">

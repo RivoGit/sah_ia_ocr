@@ -50,7 +50,7 @@ export function PricingCards({
               </div>
               <p className="mt-1 min-h-[40px] text-sm font-light text-muted">{p.description}</p>
               <div className="mt-4 flex items-baseline gap-1">
-                <span className="font-title text-[40px] font-light text-ink">{fmtMoney(price || 0, currency)}</span>
+                <span className="font-title text-[40px] font-extralight text-ink">{fmtMoney(price || 0, currency)}</span>
                 <span className="text-sm text-muted">{price ? (interval === "year" ? t("/ an") : t("/ mois")) : ""}</span>
               </div>
               <div className="mt-1 text-sm text-brand">{t("{n} crédits / mois", { n: fmtInt(p.monthly_credits) })}</div>
@@ -87,7 +87,7 @@ export function CreditRules() {
       {rules.map(([a, b]) => (
         <div key={a} className="flex items-center justify-between gap-4 px-5 py-3 text-sm">
           <span>{a}</span>
-          <span className="font-medium text-ink">{b}</span>
+          <span className="font-normal text-ink">{b}</span>
         </div>
       ))}
     </div>
