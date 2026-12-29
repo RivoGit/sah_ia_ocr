@@ -1,0 +1,63 @@
+/* Signed-in area (.ws): a working tool, not a brochure. Overrides the shared theme here only,
+   so the public pages keep their look and upstream page files stay easy to merge. */
+.ws {
+  --ink: 24 22 26;
+  --ink-soft: 58 55 62;
+  --muted: 101 98 107;
+  --line: 227 226 230;
+  --surface: 243 243 245;
+  --canvas: 248 248 249;
+  background: rgb(var(--canvas));
+  color: rgb(var(--ink-soft));
+  font-weight: 400;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.dark .ws {
+  --ink: 243 241 244;
+  --ink-soft: 214 210 217;
+  --muted: 163 158 168;
+  --line: 56 52 60;
+  --paper: 32 29 35;
+  --surface: 43 39 47;
+  --canvas: 23 21 25;
+}
+
+/* Type: one family, weight carries the hierarchy */
+.ws h1, .ws h2, .ws h3, .ws main .font-title, .ws .ui-num, .ws .ui-hex-mark { font-family: "Barlow", system-ui, sans-serif; letter-spacing: -.005em; }
+.ws h1, .ws h2, .ws h3 { font-weight: 600; }
+.ws .font-light, .ws .font-extralight { font-weight: 400; }
+.ws .font-normal, .ws .btn, .ws .label, .ws .badge,
+.ws .btn-primary, .ws .btn-secondary, .ws .btn-ghost, .ws .btn-danger { font-weight: 500; }
+.ws .ui-hello { font-size: 26px; line-height: 1.2; letter-spacing: -.01em; }
+.ws .ui-hello + p { margin-top: 4px; font-size: 15px; }
+.ws main h2 { font-size: 17px; line-height: 1.35; }
+.ws main h3 { font-size: 16px; line-height: 1.35; }
+.ws .ui-num { font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* Shapes: tighter corners, borders instead of shadows */
+.ws .card, .ws .ui-strip, .ws .ui-drop { border-radius: 10px; box-shadow: none; }
+.ws .ui-modal { border-radius: 14px; box-shadow: 0 30px 70px -28px rgb(20 16 25 / .4); }
+.ws .btn-primary, .ws .btn-secondary, .ws .btn-ghost, .ws .btn-danger, .ws .input { border-radius: 7px; box-shadow: none; }
+.ws .ui-plans .card:hover { transform: none; }
+
+/* Tables */
+.ws .ui-table thead { background: rgb(var(--surface) / .7); }
+.ws .ui-table thead th { padding-top: 9px; padding-bottom: 9px; font-weight: 500; }
+.ws .ui-table tbody td { padding-top: 9px; padding-bottom: 9px; }
+
+/* Sidebar */
+.ws-side { background: rgb(var(--paper)); }
+.ws .ui-nav { min-height: 38px; padding: 0 10px; border-radius: 7px; font-weight: 500; }
+.ws .ui-nav:hover { background: rgb(var(--surface)); }
+.ws .ui-nav .ui-hex { width: 20px; height: 20px; clip-path: none; background: none; color: rgb(var(--muted)); }
+.ws .ui-nav.is-on { color: rgb(var(--brand)); background: rgb(var(--brand) / .08); box-shadow: none; font-weight: 600; }
+.ws .ui-nav.is-on .ui-hex { color: rgb(var(--brand)); background: none; }
+.ws-sub { margin: 2px 0 6px 19px; padding-left: 10px; border-left: 1px solid rgb(var(--line)); }
+.ws-sub a { display: block; padding: 6px 10px; border-radius: 7px; font-size: 14px; color: rgb(var(--ink-soft)); }
+.ws-sub a:hover { background: rgb(var(--surface)); color: rgb(var(--ink)); }
+.ws-sub a.is-on { color: rgb(var(--brand)); font-weight: 600; }
+@media (min-width: 1024px) and (max-height: 860px) {
+  .ws .ui-nav { min-height: 32px; }
+  .ws-sub a { padding-top: 3px; padding-bottom: 3px; }
+}

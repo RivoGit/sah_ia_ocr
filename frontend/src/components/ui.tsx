@@ -47,7 +47,7 @@ export function HexMark({ name, on }: { name: string; on?: boolean }) {
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-9 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+    <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
         <h1 className="ui-hello">{title}</h1>
         {subtitle && <p className="mt-3 max-w-[46rem] text-[17px] font-light leading-relaxed text-muted">{subtitle}</p>}
@@ -147,10 +147,10 @@ export function StatStrip({ className, children }: { className?: string; childre
 /** À placer dans un StatStrip. */
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="px-6 py-5">
-      <div className="text-[14px] text-ink-soft">{label}</div>
-      <div className="ui-num mt-2.5 text-[40px]">{value}</div>
-      {hint && <div className="mt-2 text-[13px] text-muted">{hint}</div>}
+    <div className="px-5 py-4">
+      <div className="text-sm text-muted">{label}</div>
+      <div className="ui-num mt-1.5 text-[28px]">{value}</div>
+      {hint && <div className="mt-1.5 text-[13px] text-muted">{hint}</div>}
     </div>
   );
 }

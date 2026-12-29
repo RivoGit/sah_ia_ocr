@@ -49,11 +49,11 @@ export function AdminUsers() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl">{t("Utilisateurs")} {data && <span className="text-base text-muted">({data.total})</span>}</h2>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
-          <input className="input w-64 pl-9" placeholder={t("E-mail ou nom…")} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input w-72 pl-9" placeholder={t("E-mail ou nom…")} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        {data && <span className="text-sm text-muted">{plural(data.total, "{n} utilisateur", "{n} utilisateurs", { n: fmtInt(data.total) })}</span>}
       </div>
       {isLoading ? (
         <Loading />
@@ -75,7 +75,7 @@ export function AdminUsers() {
               {data?.items.map((u) => (
                 <tr key={u.id} className="hover:bg-surface/60">
                   <td className="px-5 py-3">
-                    <Link to={`/app/admin/users/${u.id}`} className="block text-ink hover:text-brand">
+                    <Link to={`/app/admin/users/${u.id}`} className="block font-normal text-ink hover:text-brand">
                       {u.full_name || u.email}
                       {u.is_superadmin && <ShieldCheck className="ml-1.5 inline h-3.5 w-3.5 text-brand" />}
                     </Link>
@@ -163,7 +163,7 @@ export function AdminUserDetail() {
         <ArrowLeft className="h-3.5 w-3.5" /> {t("Utilisateurs")}
       </Link>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h2 className="text-[38px] leading-tight tracking-[-.02em]">{data.full_name || data.email}</h2>
+        <h1 className="ui-hello">{data.full_name || data.email}</h1>
         {data.is_superadmin && <span className="badge bg-brand-50 text-brand"><ShieldCheck className="h-3 w-3" /> {t("Super-admin")}</span>}
         {!data.is_active && <span className="badge bg-flare/10 text-flare">{t("Désactivé")}</span>}
         {!data.email_verified && <span className="badge bg-star/15 text-warn">{t("Adresse non confirmée")}</span>}
