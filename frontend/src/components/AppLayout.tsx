@@ -202,7 +202,7 @@ export default function AppLayout() {
         <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
           {me.user.is_superadmin && <PriceAlert />}
           <main className="relative min-h-0 min-w-0 flex-1 overflow-y-auto">
-            <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[1680px] px-4 pb-32 pt-6 md:px-8 md:pt-7">
+            <div key={location.pathname.split("/").slice(0, 3).join("/")} className="ui-page mx-auto max-w-[2400px] px-4 pb-32 pt-6 md:px-8 md:pt-7">
               {page}
             </div>
           </main>
