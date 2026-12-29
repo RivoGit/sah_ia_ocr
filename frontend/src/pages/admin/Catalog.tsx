@@ -23,8 +23,7 @@ export function AdminDocuments() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl">{t("Tous les documents")}</h2>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted" />
             <input className="input w-60 pl-9" placeholder={t("Fichier ou e-mail…")} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -161,7 +160,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
         </label>
       </div>
       <div className="space-y-3">
-        <input className="input font-title text-lg" value={p.name} onChange={set("name")} />
+        <input className="input text-base font-normal" value={p.name} onChange={set("name")} />
         <input className="input" placeholder={t("Description")} value={p.description} onChange={set("description")} />
         <div className="grid grid-cols-2 gap-2">
           <div><label className="label">{t("€ / mois")}</label><input className="input" value={p.monthly} onChange={set("monthly")} /></div>
@@ -169,7 +168,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
           <div><label className="label">{t("Crédits / mois")}</label><input className="input" type="number" value={p.credits} onChange={set("credits")} /></div>
           <div><label className="label">{t("Utilisateurs")}</label><input className="input" type="number" min={1} value={p.seats} onChange={set("seats")} /></div>
         </div>
-        <div className="grid grid-cols-2 gap-1.5 text-sm">
+        <div className="grid gap-2 border-y border-line py-3 text-sm">
           {FEATURES.map((f) => (
             <label key={f.key} className="flex items-center gap-2">
               <input type="checkbox" checked={p[f.key]} onChange={set(f.key)} className="accent-[rgb(var(--brand))]" /> {t(f.label)}
@@ -195,12 +194,11 @@ export function AdminPlans() {
   if (!data) return <Loading />;
   return (
     <div>
-      <h2 className="mb-1 text-2xl">{t("Plans & tarifs")}</h2>
-      <p className="mb-5 text-sm font-light text-muted">
+      <p className="-mt-3 mb-5 max-w-[80ch] text-sm text-muted">
         {t("Les changements s'appliquent immédiatement à la page de tarifs. Les crédits mensuels modifiés s'appliquent au prochain renouvellement de chaque abonné. Avec Stripe, un nouveau prix crée automatiquement un nouveau tarif Stripe au prochain achat.")}
         {" "}{t("Les textes des plans sont saisis en français ; la traduction anglaise affichée aux clients se gère dans le code (backend/app/i18n.py).")}
       </p>
-      <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+      <div className="grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))]">
         {data.map((p) => <PlanCard key={p.code} plan={p} />)}
       </div>
     </div>
@@ -226,8 +224,7 @@ export function AdminTemplates() {
     <div>
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl">{t("Modèles système")}</h2>
-          <p className="text-sm font-light text-muted">{t("Visibles par tous les utilisateurs et utilisés par la détection automatique.")}</p>
+          <p className="-mt-3 text-sm text-muted">{t("Visibles par tous les utilisateurs et utilisés par la détection automatique.")}</p>
         </div>
         <button className="btn-primary" onClick={() => setEditing({ name: "", description: "", instructions: "", fields: [{ key: "", label: "", type: "text" }] })}>
           <Plus className="h-4 w-4" /> {t("Nouveau modèle système")}
@@ -273,7 +270,6 @@ export function AdminPayments() {
   if (!data) return <Loading />;
   return (
     <div>
-      <h2 className="mb-4 text-2xl">{t("Paiements")}</h2>
       {data.length === 0 ? (
         <Alert>{t("Aucun paiement pour l'instant.")}</Alert>
       ) : (
@@ -292,7 +288,7 @@ export function AdminPayments() {
               {data.map((p) => (
                 <tr key={p.id}>
                   <td className="px-5 py-3 text-muted">{fmtDate(p.created_at, true)}</td>
-                  <td className="px-3 py-3">{p.customer}</td>
+                  <td className="px-3 py-3 text-ink">{p.customer}</td>
                   <td className="px-3 py-3">{p.description}</td>
                   <td className="px-3 py-3">{p.provider === "simulated" ? <span className="badge bg-star/15 text-warn">{t("simulé")}</span> : p.provider}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-ink">{fmtMoney(p.amount_cents, p.currency)}</td>
